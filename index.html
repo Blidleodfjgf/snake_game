@@ -1,0 +1,3368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>贪吃蛇 · Snake</title>
+<style>
+  :root {
+    --bg: #05080f;
+    --text: #e8f1ff;
+    --muted: #7f8da7;
+    --green: #34d399;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    padding: 18px 14px;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(900px 600px at 50% -10%, rgba(52, 211, 153, 0.13), transparent 60%),
+      radial-gradient(700px 500px at 95% 110%, rgba(56, 189, 248, 0.10), transparent 60%),
+      var(--bg);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+  .app { width: min(94vw, 820px, 80vh); }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .logo {
+    width: 42px; height: 42px;
+    display: grid; place-items: center;
+    font-size: 23px;
+    border-radius: 13px;
+    background: linear-gradient(145deg, rgba(52,211,153,.28), rgba(52,211,153,.06));
+    border: 1px solid rgba(52, 211, 153, .35);
+    box-shadow: 0 0 24px -8px rgba(52, 211, 153, .8), inset 0 0 12px rgba(52,211,153,.12);
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: 2px;
+    line-height: 1.1;
+    background: linear-gradient(90deg, #d1fae5, #34d399 55%, #22d3ee);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .sub {
+    margin: 3px 0 0;
+    font-size: 10px;
+    letter-spacing: 2.4px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .hud { display: flex; align-items: stretch; gap: 8px; }
+  .stat {
+    min-width: 64px;
+    padding: 5px 11px 6px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    text-align: center;
+    line-height: 1.15;
+  }
+  .stat span {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+  }
+  .stat b {
+    display: inline-block;
+    font-size: 19px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #d1fae5;
+  }
+  .stat b.bump { animation: bump 0.32s ease-out; }
+  @keyframes bump {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.4); color: #86efac; }
+    100% { transform: scale(1); }
+  }
+  .icon-btn {
+    width: 42px;
+    border-radius: 13px;
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--text);
+    font-size: 17px;
+    cursor: pointer;
+    transition: background .15s, transform .1s;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,.08); }
+  .icon-btn:active { transform: scale(.94); }
+  .icon-btn.active {
+    background: rgba(52, 211, 153, 0.16);
+    border-color: rgba(52, 211, 153, 0.5);
+    color: #b8f5d6;
+  }
+
+  .board-wrap {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    background: #0a101d;
+    box-shadow:
+      0 0 0 1px rgba(148, 163, 184, 0.14),
+      0 34px 70px -24px rgba(0, 0, 0, 0.9),
+      0 0 90px -34px rgba(52, 211, 153, 0.55);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .mp-panel {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 3;
+    min-width: 118px;
+    max-width: 48%;
+    padding: 6px 10px 7px;
+    border-radius: 12px;
+    background: rgba(6, 12, 22, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .mp-panel[hidden] { display: none; }
+  .zoom-bar {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 5px;
+    border-radius: 999px;
+    background: rgba(6, 12, 22, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+    opacity: .82;
+    transition: opacity .15s ease;
+  }
+  .zoom-bar:hover, .zoom-bar:active { opacity: 1; }
+  .zoom-bar button {
+    width: 29px;
+    height: 29px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.055);
+    color: #c8d8e8;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .zoom-bar button:active { transform: scale(.9); }
+  .zoom-bar button[disabled] { opacity: .28; cursor: default; transform: none; }
+  .zoom-label {
+    min-width: 32px;
+    text-align: center;
+    font-size: 11px;
+    color: #9fb0c9;
+    font-variant-numeric: tabular-nums;
+  }
+  /* 手机虚拟摇杆：按住棋盘时在手指下方出现，松手立即隐藏 */
+  .joystick {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 120px;
+    height: 120px;
+    margin-left: -60px;
+    margin-top: -60px;
+    z-index: 6;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .1s ease, visibility .1s ease;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    background: radial-gradient(circle, rgba(52, 211, 153, 0.07), rgba(255, 255, 255, 0.025) 65%, transparent 74%);
+  }
+  .joystick.active { opacity: 1; visibility: visible; }
+  .joystick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 1.5px solid rgba(255, 255, 255, 0.38);
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.16);
+    will-change: transform;
+  }
+  .net-banner {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9;
+    max-width: calc(100% - 20px);
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(6, 12, 22, 0.9);
+    border: 1px solid rgba(251, 191, 36, 0.32);
+    color: #fde68a;
+    font-size: 11.5px;
+    line-height: 1.45;
+    text-align: center;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .net-banner[hidden] { display: none; }
+  .landscape-ui .net-banner { top: 58px; }
+  .mp-title {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #7f8da7;
+    margin-bottom: 2px;
+  }
+  .mp-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    white-space: nowrap;
+  }
+  .mp-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 110px;
+    font-weight: 600;
+  }
+  .mp-score {
+    color: #d1fae5;
+    font-variant-numeric: tabular-nums;
+  }
+  .mp-empty {
+    color: #6b7b95;
+    font-size: 11px;
+  }
+  .mp-tip {
+    color: #6f7f99;
+    font-size: 12px;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(4, 8, 16, 0.66);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+    transition: opacity 0.22s ease;
+    cursor: pointer;
+    z-index: 5;
+  }
+  .overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .panel {
+    width: min(100%, 360px);
+    padding: 24px 22px 20px;
+    text-align: center;
+    border-radius: 20px;
+    background: rgba(11, 18, 32, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.9);
+  }
+  .panel h2 {
+    margin: 0 0 10px;
+    font-size: 26px;
+    letter-spacing: 1px;
+    background: linear-gradient(90deg, #d1fae5, #34d399);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .panel p {
+    margin: 0 0 18px;
+    font-size: 13.5px;
+    line-height: 1.9;
+    color: #9fb0c9;
+  }
+  .panel p b { color: #d1fae5; font-weight: 600; }
+  .panel .hint {
+    margin: 13px 0 0;
+    font-size: 11.5px;
+    color: #5f6f89;
+    letter-spacing: .5px;
+  }
+  .cta {
+    appearance: none;
+    border: 0;
+    cursor: pointer;
+    padding: 11px 34px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #04140c;
+    background: linear-gradient(135deg, #86efac, #34d399 55%, #10b981);
+    box-shadow: 0 10px 26px -8px rgba(52, 211, 153, 0.85), inset 0 1px 0 rgba(255,255,255,.55);
+    transition: transform .12s ease, box-shadow .2s ease, filter .2s ease;
+  }
+  .cta:hover { transform: translateY(-1px); filter: brightness(1.06); }
+  .cta:active { transform: scale(.96); }
+
+  .dpad {
+    display: none;
+    grid-template-columns: repeat(3, 62px);
+    grid-template-areas: ". up ." "left down right";
+    gap: 8px;
+    justify-content: center;
+    margin-top: 16px;
+  }
+  .dpad button {
+    height: 54px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.02));
+    color: #b9e8d2;
+    font-size: 21px;
+    cursor: pointer;
+    touch-action: none;
+    transition: transform .08s ease, background .15s ease;
+  }
+  .dpad button:active {
+    transform: scale(.92);
+    background: rgba(52, 211, 153, 0.22);
+  }
+  .dpad .up { grid-area: up; }
+  .dpad .left { grid-area: left; }
+  .dpad .down { grid-area: down; }
+  .dpad .right { grid-area: right; }
+
+  .speed-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 13px;
+    flex-wrap: wrap;
+  }
+  .speed-label {
+    font-size: 11.5px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-right: 3px;
+  }
+  .speed-bar button {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.03);
+    color: #8fa2bd;
+    font-size: 12.5px;
+    letter-spacing: .5px;
+    padding: 6px 15px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .1s ease;
+  }
+  .speed-bar button:hover { background: rgba(255, 255, 255, 0.07); }
+  .speed-bar button:active { transform: scale(.94); }
+  .speed-bar button.active {
+    background: rgba(52, 211, 153, 0.16);
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #b8f5d6;
+    box-shadow: 0 0 18px -8px rgba(52, 211, 153, 0.9), inset 0 0 12px rgba(52, 211, 153, 0.08);
+  }
+  .ai-bar { margin-top: 8px; }
+  .ai-bar[hidden] { display: none; }
+  .ai-bar button.active {
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+    box-shadow: 0 0 18px -8px rgba(251, 191, 36, 0.9), inset 0 0 12px rgba(251, 191, 36, 0.08);
+  }
+
+  .footer-hint {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 2;
+    color: #5f6f89;
+    letter-spacing: .4px;
+  }
+  .footer-hint kbd {
+    font-family: inherit;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.09);
+    color: #9fb0c9;
+  }
+  .side-controls { display: contents; }
+  @media (pointer: coarse), (max-width: 720px) {
+    .dpad { display: grid; }
+    .footer-hint { display: none; }
+    .topbar { margin-bottom: 11px; }
+    .zoom-bar button { width: 34px; height: 34px; }
+    .zoom-label { min-width: 36px; }
+  }
+  @media (max-width: 420px) {
+    h1 { font-size: 19px; }
+    .sub { display: none; }
+    .hud { gap: 5px; }
+    .stat { min-width: 48px; padding: 4px 6px 5px; }
+    .stat b { font-size: 17px; }
+    .icon-btn { width: 36px; }
+    .panel { padding: 20px 16px 16px; }
+    .panel h2 { font-size: 22px; }
+  }
+
+  @media (pointer: coarse) {
+    .overlay { padding: 8px; overflow-y: auto; }
+    .panel { max-height: 100%; overflow-y: auto; padding: 16px 14px 14px; border-radius: 16px; }
+    .panel h2 { margin-bottom: 6px; font-size: 21px; }
+    .panel p { margin-bottom: 10px; font-size: 12px; line-height: 1.55; }
+    .panel .hint { margin-top: 8px; font-size: 10px; }
+  }
+
+  /* 手机横屏：地图全屏铺满，HUD 和控制浮在地图上 */
+  .landscape-ui body {
+    padding: 0;
+    overflow: hidden;
+  }
+  .landscape-ui .app {
+    position: relative;
+    width: 100%;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    display: block;
+  }
+  .force-rotate .app {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: var(--fl-width, 100vh);
+    height: var(--fl-height, 100vw);
+    transform: translate(-50%, -50%) rotate(90deg);
+    transform-origin: center center;
+  }
+  .landscape-ui .board-wrap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .landscape-ui canvas {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+  .landscape-ui .topbar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 8;
+    margin: 0;
+    padding: 6px 10px 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    background: linear-gradient(180deg, rgba(5, 8, 15, 0.85), rgba(5, 8, 15, 0));
+    pointer-events: none;
+  }
+  .landscape-ui .brand { gap: 8px; pointer-events: none; }
+  .landscape-ui .brand .sub { display: none; }
+  .landscape-ui .logo { width: 34px; height: 34px; border-radius: 11px; font-size: 18px; }
+  .landscape-ui h1 { font-size: 19px; letter-spacing: 1px; }
+  .landscape-ui .hud { gap: 6px; pointer-events: auto; }
+  .landscape-ui .stat { min-width: 52px; padding: 3px 8px 4px; }
+  .landscape-ui .stat span { font-size: 9px; letter-spacing: 1px; }
+  .landscape-ui .stat b { font-size: 16px; }
+  .landscape-ui .icon-btn { width: 36px; }
+  .landscape-ui .side-controls {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: clamp(124px, 18vw, 168px);
+    max-height: calc(100% - 64px);
+    padding: 7px;
+    border-radius: 16px;
+    background: rgba(6, 12, 22, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    overflow-y: auto;
+    pointer-events: none;
+  }
+  .landscape-ui .side-controls > * { pointer-events: auto; }
+  .landscape-ui .side-controls .speed-bar { margin-top: 0; width: 100%; gap: 4px; }
+  .landscape-ui .side-controls .speed-label { flex-basis: 100%; text-align: center; margin: 0; font-size: 10.5px; }
+  .landscape-ui .side-controls .speed-bar button { flex: 1 1 0; min-width: 0; padding: 4px 2px; font-size: 11px; }
+  .landscape-ui .side-controls .ai-bar { margin-top: 0; }
+  .landscape-ui .side-controls .dpad {
+    margin-top: 0;
+    width: 100%;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .landscape-ui .side-controls .dpad button { height: 42px; border-radius: 12px; font-size: 19px; }
+  .landscape-ui .zoom-bar { left: 10px; right: auto; bottom: 10px; z-index: 7; }
+  .landscape-ui .mp-panel { top: 56px; left: 10px; }
+  .landscape-ui .overlay { padding: 20px; }
+  .landscape-ui .panel { max-height: 100%; overflow-y: auto; }
+  .landscape-ui .footer-hint { display: none; }
+
+  /* 手机端去掉悬浮层的实时毛玻璃：它会每帧重新模糊正在动的画布，是卡顿大户。
+     去掉后把底色加深一点保证文字仍然清楚。 */
+  @media (pointer: coarse) {
+    .mp-panel,
+    .zoom-bar,
+    .net-banner,
+    .overlay,
+    .landscape-ui .side-controls {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .mp-panel { background: rgba(6, 12, 22, 0.78); }
+    .zoom-bar { background: rgba(6, 12, 22, 0.84); }
+    .net-banner { background: rgba(6, 12, 22, 0.95); }
+    .overlay { background: rgba(4, 8, 16, 0.82); }
+    .landscape-ui .side-controls { background: rgba(6, 12, 22, 0.8); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">🐍</div>
+      <div>
+        <h1>贪吃蛇</h1>
+        <p class="sub" id="sub">Snake Arcade</p>
+      </div>
+    </div>
+    <div class="hud">
+      <div class="stat"><span>得分</span><b id="score">0</b></div>
+      <div class="stat"><span>最高</span><b id="best">0</b></div>
+      <button class="icon-btn" id="lbBtn" type="button" aria-label="排行榜" title="显示/隐藏排行榜">🏆</button>
+      <button class="icon-btn" id="exitLandscapeBtn" type="button" aria-label="退出横屏" title="退出横屏" hidden>↩</button>
+      <button class="icon-btn" id="muteBtn" type="button" aria-label="声音开关" title="声音开关">🔊</button>
+    </div>
+  </header>
+
+  <div class="board-wrap" id="boardWrap">
+    <canvas id="game" width="1000" height="1000" aria-label="贪吃蛇游戏区域"></canvas>
+    <div class="mp-panel" id="mpPanel" hidden>
+      <div class="mp-title">排行榜</div>
+      <div class="mp-list" id="mpList"></div>
+    </div>
+    <div class="overlay" id="overlay">
+      <div class="panel">
+        <h2 id="ovTitle">贪吃蛇</h2>
+        <p id="ovText"></p>
+        <button class="cta" id="ctaBtn" type="button">开始游戏</button>
+        <p class="hint" id="ovHint">空格 暂停 · R 重新开始</p>
+      </div>
+    </div>
+    <div class="zoom-bar" id="zoomBar" role="group" aria-label="地图缩放">
+      <button id="zoomOutBtn" type="button" aria-label="缩小地图" title="缩小地图">−</button>
+      <span class="zoom-label" id="zoomLabel">1.0×</span>
+      <button id="zoomInBtn" type="button" aria-label="放大地图" title="放大地图">＋</button>
+      <button id="zoomCenterBtn" type="button" aria-label="回到自己的蛇" title="回到自己的蛇">◎</button>
+    </div>
+    <div class="joystick" id="joystick" aria-hidden="true">
+      <div class="joystick-knob" id="joystickKnob"></div>
+    </div>
+    <div class="net-banner" id="netBanner" hidden role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="side-controls" id="sideControls">
+    <div class="speed-bar" id="speedBar" role="group" aria-label="游戏速度">
+      <span class="speed-label">速度</span>
+      <button id="speedBtn0" type="button" data-speed="0">慢速</button>
+      <button id="speedBtn1" type="button" data-speed="1">标准</button>
+      <button id="speedBtn2" type="button" data-speed="2">快速</button>
+    </div>
+
+    <div class="speed-bar ai-bar" id="aiBar" role="group" aria-label="AI 蛇机难度" hidden>
+      <span class="speed-label">蛇机难度</span>
+      <button id="aiBtn0" type="button" data-ai="easy">轻松</button>
+      <button id="aiBtn1" type="button" data-ai="normal">标准</button>
+      <button id="aiBtn2" type="button" data-ai="hard">困难</button>
+    </div>
+
+    <div class="dpad" id="dpad" aria-label="方向控制">
+      <button class="up" type="button" data-dir="up" aria-label="上">↑</button>
+      <button class="left" type="button" data-dir="left" aria-label="左">←</button>
+      <button class="down" type="button" data-dir="down" aria-label="下">↓</button>
+      <button class="right" type="button" data-dir="right" aria-label="右">→</button>
+    </div>
+  </div>
+
+  <div class="footer-hint">
+    <kbd>鼠标</kbd> 移动控向 &nbsp;·&nbsp; <kbd>方向键</kbd> / <kbd>WASD</kbd> &nbsp;·&nbsp; <kbd>空格</kbd> 暂停 &nbsp;·&nbsp; <kbd>R</kbd> 重开 &nbsp;·&nbsp; <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 调速
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- 常量 ----------
+  const SIZE = 1000;                // 逻辑画布尺寸（更大的可游动范围）
+  const OUTSIDE_COLOR = '#f8fafc';  // 地图外的白色区域（横屏靠近墙时会露出来）
+  const WALL_RIM = 4;               // 白色围墙贴边的窄边
+  const WALL_TRIM = 2;              // 围墙内侧暖色细线宽度
+  const GRID = 50;                  // 视觉小格：50 × 50
+  const CELL = SIZE / GRID;         // 每格 20px
+  const SNAKE_R = 9;                // 蛇身半径（连续坐标，不吸附格子）
+  const TURN_RADIUS = 24;           // 转向半径：越大越不灵活，避免完美贴圈
+  const INITIAL_LENGTH = 84;        // 初始蛇长（像素）
+  const SHIELD_MS = 3000;           // 出生保护罩时长
+  const SNAKE_HIT = SNAKE_R * 1.9;  // 蛇头撞到别的蛇的判定距离
+  const LOCAL_AMBIENT_TARGET = 16;  // 单机/离线时场上的小零食数量
+  const REMOTE_FOLLOW_RATE = 9;     // 远端虚拟蛇追目标的位置增益（越小越软、越滞后）
+  const REMOTE_TURN_RATE_MIN = 5.2; // 远端虚拟蛇的最小转向速率（弧度/秒）
+  const REMOTE_ACCEL = 1400;        // 远端虚拟蛇的加速度上限（像素/秒²）
+  const REMOTE_DECEL = 3200;        // 远端虚拟蛇的刹车减速度上限
+  const REMOTE_PREDICT_MAX_MS = 900; // 网络抖动时最多按对方速度外推多久
+  const BOT_BODY_FOOD_STEP = 34;    // 与 server.js 的蛇身食物间距一致
+  const BOT_BODY_FOOD_MARGIN = 16;  // 与 server.js 的边界留白一致
+  const BOT_BODY_FOOD_MAX = 200;    // 单条蛇的蛇身食物最多采样数
+  const BOT_HIT_SNAPSHOT_MAX = 320; // 上报撞击时最多携带多少个蛇身点
+  const BOT_HIT_GHOST_MS = 3000;    // 本地预测蛇身食物的最长等待时间
+  const BOT_REMOTE_HIT_CHECK_MS = 33; // 手机端预测蛇机撞其他蛇的检查间隔（毫秒）
+  // 零食类型：0 苹果、1 小浆果、2 金苹果、3 蛇身零食（被撞死的蛇沿身体掉落）
+  const FOOD_DEFS = [
+    { type: 0, r: 7.5, grow: 14, score: 10 },
+    { type: 1, r: 5.2, grow: 7, score: 5 },
+    { type: 2, r: 8.6, grow: 22, score: 20 },
+    { type: 3, r: 12.5, grow: 16, score: 15 },
+  ];
+  function foodDef(type) { return FOOD_DEFS[type] || FOOD_DEFS[0]; }
+  const PHYS_STEP_MS = 1000 / 120;  // 物理步长，保证高速下也稳定
+  const MP_ENABLED = location.protocol === 'http:' || location.protocol === 'https:';
+  const IS_LOCAL_HOST = location.hostname === 'localhost' || location.hostname === '127.0.0.1' ||
+    location.hostname === '::1' || location.hostname === '[::1]';
+  const SEND_INTERVAL_MS = 28;      // 向服务器同步蛇头位置的间隔（约 30Hz；减少手机/公网隧道负担）
+  const BEST_KEY = 'snake-best';
+  const MUTE_KEY = 'snake-muted';
+  const SPEED_KEY = 'snake-speed';
+
+  // 三档速度（单位：像素/秒）：base 为初始速度，max 为提速上限，gain 为每吃一个苹果增加的速度
+  const SPEEDS = [
+    { id: 'slow', label: '慢速', base: 125, max: 190, gain: 1.3 },
+    { id: 'normal', label: '标准', base: 165, max: 240, gain: 1.8 },
+    { id: 'fast', label: '快速', base: 210, max: 300, gain: 2.4 },
+  ];
+
+  // 蛇机难度（具体蛇机数量/速度/攻击性由服务器按这个等级控制）
+  const AI_LEVELS = [
+    { id: 'easy', label: '轻松' },
+    { id: 'normal', label: '标准' },
+    { id: 'hard', label: '困难' },
+  ];
+
+  // ---------- DOM ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovText = document.getElementById('ovText');
+  const ovHint = document.getElementById('ovHint');
+  const ctaBtn = document.getElementById('ctaBtn');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const muteBtn = document.getElementById('muteBtn');
+  const boardWrap = document.getElementById('boardWrap');
+  const dpad = document.getElementById('dpad');
+  const speedBtns = [0, 1, 2].map((i) => document.getElementById('speedBtn' + i)).filter(Boolean);
+  const aiBar = document.getElementById('aiBar');
+  const aiBtns = [0, 1, 2].map((i) => document.getElementById('aiBtn' + i)).filter(Boolean);
+  if (aiBar) aiBar.hidden = !MP_ENABLED;
+  const lbBtn = document.getElementById('lbBtn');
+  const zoomInBtn = document.getElementById('zoomInBtn');
+  const zoomOutBtn = document.getElementById('zoomOutBtn');
+  const zoomCenterBtn = document.getElementById('zoomCenterBtn');
+  const zoomLabel = document.getElementById('zoomLabel');
+  const joystickEl = document.getElementById('joystick');
+  const joystickKnob = document.getElementById('joystickKnob');
+  const netBanner = document.getElementById('netBanner');
+  if (lbBtn) lbBtn.hidden = !MP_ENABLED;
+  const SMALL_SCREEN = (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+    (Number(window.innerWidth) || 9999) <= 720;
+  let lbOpen = !SMALL_SCREEN;
+  const subEl = document.getElementById('sub');
+  const mpPanel = document.getElementById('mpPanel');
+  const mpList = document.getElementById('mpList');
+  const exitLandscapeBtn = document.getElementById('exitLandscapeBtn');
+  let forceLandscapeRequested = false;
+  let forceRotateActive = false;
+  let fullMapMode = false;
+  let fullMapF = 1;
+  let orientationAttemptId = 0;
+  let orientationFallbackTimer = 0;
+
+  const DIRS = {
+    up: { x: 0, y: -1 },
+    down: { x: 0, y: 1 },
+    left: { x: -1, y: 0 },
+    right: { x: 1, y: 0 },
+  };
+
+  const KEY_DIRS = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', s: 'down', a: 'left', d: 'right',
+    W: 'up', S: 'down', A: 'left', D: 'right',
+  };
+
+  // ---------- 本地存储 ----------
+  function readStore(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch (err) {
+      return fallback;
+    }
+  }
+  function writeStore(key, value) {
+    try { localStorage.setItem(key, value); } catch (err) { /* 忽略 */ }
+  }
+
+  // ---------- 速度设置 ----------
+  let speedIndex = 0;
+  (function initSpeedIndex() {
+    const saved = readStore(SPEED_KEY, '');
+    const found = SPEEDS.findIndex((sp) => sp.id === saved);
+    speedIndex = found >= 0 ? found : 0; // 默认慢速
+  })();
+
+  function computeSpeed() {
+    const sp = SPEEDS[speedIndex];
+    return Math.min(sp.max, sp.base + state.eaten * sp.gain);
+  }
+
+  function updateSpeedUi() {
+    speedBtns.forEach((btn, i) => {
+      if (i === speedIndex) btn.classList.add('active');
+      else btn.classList.remove('active');
+      btn.title = SPEEDS[i].label;
+    });
+  }
+
+  function setSpeedIndex(i) {
+    if (i < 0 || i >= SPEEDS.length) return;
+    if (i === speedIndex) return;
+    speedIndex = i;
+    writeStore(SPEED_KEY, SPEEDS[i].id);
+    updateSpeedUi();
+    // 立即生效：对局中也马上切换到新速度
+    state.speed = computeSpeed();
+    ensureAudio();
+    tone(520 + i * 120, { dur: 0.07, type: 'triangle', vol: 0.04 });
+  }
+
+  // ---------- 蛇机难度设置 ----------
+  let aiDifficulty = 'normal';
+  let aiPending = null;
+
+  function updateAiUi() {
+    aiBtns.forEach((btn, i) => {
+      const level = AI_LEVELS[i];
+      if (!level) return;
+      if (level.id === aiDifficulty) btn.classList.add('active');
+      else btn.classList.remove('active');
+      btn.title = '蛇机难度：' + level.label;
+    });
+  }
+
+  function requestAiDifficulty(level) {
+    if (!MP_ENABLED || !AI_LEVELS.some((l) => l.id === level)) return;
+    aiDifficulty = level;
+    updateAiUi();
+    if (net.connected) {
+      sendNet({ t: 'ai', level });
+      ensureAudio();
+      tone(level === 'hard' ? 620 : level === 'easy' ? 460 : 540, { dur: 0.07, type: 'triangle', vol: 0.04 });
+    } else {
+      aiPending = level;
+    }
+  }
+
+  // ---------- 音效（WebAudio，无外部资源） ----------
+  let audioCtx = null;
+  let muted = readStore(MUTE_KEY, '0') === '1';
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function tone(freq, opts) {
+    const ac = ensureAudio();
+    if (!ac || muted) return;
+    const o = opts || {};
+    const to = o.to === undefined ? freq : o.to;
+    const dur = o.dur === undefined ? 0.09 : o.dur;
+    const type = o.type || 'square';
+    const vol = o.vol === undefined ? 0.045 : o.vol;
+    const delay = o.delay || 0;
+    try {
+      const t0 = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t0 + dur);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.04);
+    } catch (err) { /* 忽略 */ }
+  }
+
+  const sfx = {
+    eat() {
+      tone(660, { to: 990, dur: 0.08, type: 'triangle', vol: 0.06 });
+      tone(990, { to: 1320, dur: 0.07, type: 'triangle', vol: 0.045, delay: 0.055 });
+    },
+    big() {
+      tone(523, { to: 784, dur: 0.1, type: 'triangle', vol: 0.06 });
+      tone(784, { to: 1047, dur: 0.1, type: 'triangle', vol: 0.055, delay: 0.07 });
+      tone(1047, { to: 1568, dur: 0.14, type: 'triangle', vol: 0.05, delay: 0.14 });
+    },
+    start() {
+      tone(392, { to: 660, dur: 0.12, type: 'triangle', vol: 0.05 });
+    },
+    over() {
+      tone(330, { to: 110, dur: 0.4, type: 'sawtooth', vol: 0.045 });
+      tone(220, { to: 70, dur: 0.35, type: 'sawtooth', vol: 0.035, delay: 0.12 });
+    },
+  };
+
+  // ---------- 画布与静态背景 ----------
+  // 移动端默认降低特效；桌面端如果持续掉帧，也会自动切到低特效
+  const COARSE_POINTER = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  let lowFx = COARSE_POINTER;
+  let perfAcc = 0;
+  let perfFrames = 0;
+  // 画布会随屏幕放大；这里按“实际显示像素”设置缓冲区，避免放大后发糊
+  let renderScale = 1;
+  let bgCanvas = null;
+
+  function setupCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
+    const cssW = rect && rect.width ? rect.width : SIZE;
+    const scaleCap = lowFx ? 1.15 : 3;
+    renderScale = Math.min(scaleCap, Math.max(0.5, (cssW / SIZE) * dpr));
+    canvas.width = Math.round(SIZE * renderScale);
+    canvas.height = Math.round(SIZE * renderScale);
+    ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+    buildBackground();
+  }
+
+  function enableLowFx() {
+    if (lowFx) return;
+    lowFx = true;
+    perfAcc = 0;
+    perfFrames = 0;
+    setupCanvas();
+  }
+
+  function monitorPerformance(rawDt) {
+    if (lowFx || state.status !== 'playing' || rawDt <= 0 || rawDt > 150) return;
+    perfAcc += rawDt;
+    perfFrames += 1;
+    if (perfFrames >= 40) {
+      if (perfAcc / perfFrames > 28) enableLowFx();
+      perfAcc = 0;
+      perfFrames = 0;
+    }
+  }
+
+  function buildBackground() {
+    bgCanvas = document.createElement('canvas');
+    bgCanvas.width = Math.round(SIZE * renderScale);
+    bgCanvas.height = Math.round(SIZE * renderScale);
+    const c = bgCanvas.getContext('2d');
+    c.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+
+    const base = c.createLinearGradient(0, 0, SIZE, SIZE);
+    base.addColorStop(0, '#0c1526');
+    base.addColorStop(1, '#090f1c');
+    c.fillStyle = base;
+    c.fillRect(0, 0, SIZE, SIZE);
+
+    // 细密的小格纹理
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        if ((x + y) % 2 === 0) {
+          c.fillStyle = 'rgba(255, 255, 255, 0.016)';
+          c.fillRect(x * CELL, y * CELL, CELL, CELL);
+        }
+      }
+    }
+
+    const vignette = c.createRadialGradient(SIZE / 2, SIZE / 2, SIZE * 0.25, SIZE / 2, SIZE / 2, SIZE * 0.78);
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(1, 'rgba(0,0,0,0.42)');
+    c.fillStyle = vignette;
+    c.fillRect(0, 0, SIZE, SIZE);
+
+    // 高对比度围墙：白色墙带 + 内侧暖色细线；外面仍是白色场外。
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, SIZE, WALL_RIM);
+    c.fillRect(0, SIZE - WALL_RIM, SIZE, WALL_RIM);
+    c.fillRect(0, 0, WALL_RIM, SIZE);
+    c.fillRect(SIZE - WALL_RIM, 0, WALL_RIM, SIZE);
+    c.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+    c.lineWidth = WALL_TRIM;
+    c.strokeRect(
+      WALL_RIM + WALL_TRIM / 2,
+      WALL_RIM + WALL_TRIM / 2,
+      SIZE - 2 * (WALL_RIM + WALL_TRIM / 2),
+      SIZE - 2 * (WALL_RIM + WALL_TRIM / 2)
+    );
+  }
+
+  // ---------- 游戏状态 ----------
+  const pointer = { x: SIZE / 2, y: SIZE / 2, inside: false, clientX: null, clientY: null };
+
+  // 地图相机：zoom=1 显示完整棋盘；放大后可双指/按钮缩放，右键或双指拖动
+  const cam = { zoom: 1, x: SIZE / 2, y: SIZE / 2, follow: true };
+  const ZOOM_MAX = 2.6;
+  // 手机横屏全屏地图时，镜头允许越过边界一点，露出白色场外和围墙：
+  // 否则墙正好落在屏幕边缘，容易被顶部 HUD 或侧边控制挡住。
+  const FULL_MAP_OVERSCROLL = 100; // 世界坐标单位（随缩放自动换算）
+  const activeTouches = new Map(); // touch pointerId -> { x, y }（client 坐标）
+  let pinch = null;                // 双指手势状态
+  let gestureLock = false;         // 双指手势结束后，等所有手指抬起再重新控蛇
+  let mousePan = null;             // 鼠标右键拖动地图
+  const JOY_MAX = 22;              // 摇杆小圆能偏移的最大距离（CSS 像素）
+  const JOY_DEADZONE = 2;          // 中心死区：尽量小，让方向响应更跟手
+  const JOYSTICK_TURN_BOOST = 1;    // 与鼠标/键盘相同的转向速度
+  const JOY_SPRING_STIFFNESS = 700; // 中间圆弹簧跟随/回弹刚度
+  const JOY_SPRING_DAMPING = 42;    // 弹簧阻尼：略带回弹但不过度抖动
+  const joy = {                    // 手机虚拟摇杆：按下棋盘时在手指处动态出现
+    active: false,
+    id: null,
+    baseX: 0,
+    baseY: 0,
+    clientX: 0,                    // 按下时的 client 坐标，用于后续直接算拖动量
+    clientY: 0,
+    rotated: false,               // 按下时是否处于 CSS 旋转横屏
+    dx: 0,                         // 手指目标偏移（输入用）
+    dy: 0,
+    angle: null,
+    visible: false,                // 外圈是否显示（回弹期间继续显示）
+    returning: false,              // 松手后正在弹回中心
+    vx: 0,                         // 中间圆当前显示偏移（弹簧状态）
+    vy: 0,
+    vxVel: 0,
+    vyVel: 0,
+  };
+
+  const state = {
+    status: 'ready',          // ready | playing | paused | over
+    path: [],                 // 蛇身路径：path[0] 是蛇头，尾部在最后
+    heading: 0,               // 当前朝向（弧度）
+    targetAngle: 0,           // 键盘 / 方向键模式下的目标方向
+    control: 'pointer',       // pointer | key | joystick
+    speed: SPEEDS[speedIndex].base,
+    foods: [],                // 零食列表；单机本地生成，联机由服务器统一下发
+    score: 0,
+    best: Math.max(0, parseInt(readStore(BEST_KEY, '0'), 10) || 0),
+    eaten: 0,
+    targetLength: INITIAL_LENGTH,
+    acc: 0,
+    lastTime: 0,
+    reason: '',
+    deathCause: 'wall',
+    shieldUntil: 0,
+    overlayAt: 0,
+  };
+
+  // 本地预测的蛇身食物（只用于立即显示；服务器 foods 到达后按位置对账并移除）
+  const ghostFoods = [];
+
+  // 手机横屏全屏地图时，画布是正方形，但屏幕只显示中间一条横向视野：
+  // 世界可见高度按屏幕宽高比裁掉一部分，镜头只让“可见区域”留在棋盘内。
+  function cameraViewHalfs() {
+    const half = SIZE / (2 * cam.zoom);
+    if (fullMapMode) return { x: half, y: half * fullMapF };
+    return { x: half, y: half };
+  }
+
+  // 相机可到达的边界。横屏全屏模式下额外允许探出一点，露出白色场外。
+  function cameraBounds() {
+    const half = cameraViewHalfs();
+    let margin = 0;
+    if (fullMapMode) {
+      const z = Math.max(1, cam.zoom);
+      margin = Math.min(FULL_MAP_OVERSCROLL / z, half.x * 0.5, half.y * 0.5);
+    }
+    return {
+      half,
+      minX: half.x - margin,
+      maxX: SIZE - half.x + margin,
+      minY: half.y - margin,
+      maxY: SIZE - half.y + margin,
+    };
+  }
+
+  function clampCamera() {
+    if (!fullMapMode && cam.zoom <= 1.0001) {
+      cam.zoom = 1;
+      cam.x = SIZE / 2;
+      cam.y = SIZE / 2;
+      return;
+    }
+    cam.zoom = Math.max(1, cam.zoom);
+    const b = cameraBounds();
+    cam.x = Math.min(b.maxX, Math.max(b.minX, cam.x));
+    cam.y = Math.min(b.maxY, Math.max(b.minY, cam.y));
+  }
+
+  function snapCameraToHead() {
+    if (!fullMapMode && cam.zoom <= 1.0001) {
+      cam.x = SIZE / 2;
+      cam.y = SIZE / 2;
+      return;
+    }
+    const head = state.path[0];
+    if (!head) return;
+    const b = cameraBounds();
+    cam.x = Math.min(b.maxX, Math.max(b.minX, head.x));
+    cam.y = Math.min(b.maxY, Math.max(b.minY, head.y));
+  }
+
+  function updateCamera(dt) {
+    if (!fullMapMode && cam.zoom <= 1.0001) {
+      cam.zoom = 1;
+      cam.x = SIZE / 2;
+      cam.y = SIZE / 2;
+      cam.follow = true;
+      return;
+    }
+    const b = cameraBounds();
+    const half = b.half;
+    const head = state.path[0];
+    const active = state.status === 'playing' || state.status === 'paused';
+    if (head && active) {
+      const outside = head.x < cam.x - half.x || head.x > cam.x + half.x ||
+        head.y < cam.y - half.y || head.y > cam.y + half.y;
+      // 手动拖动/缩放后如果蛇要跑出视野，自动回到跟随，避免看不到自己的蛇
+      if (!cam.follow && outside && !pinch && !gestureLock && !mousePan) {
+        cam.follow = true;
+        cam.x = Math.min(b.maxX, Math.max(b.minX, head.x));
+        cam.y = Math.min(b.maxY, Math.max(b.minY, head.y));
+      } else if (cam.follow) {
+        const tx = Math.min(b.maxX, Math.max(b.minX, head.x));
+        const ty = Math.min(b.maxY, Math.max(b.minY, head.y));
+        const sec = Math.max(0, Math.min(0.1, dt / 1000));
+        const k = 1 - Math.exp(-sec * 14);
+        cam.x += (tx - cam.x) * k;
+        cam.y += (ty - cam.y) * k;
+        if (Math.abs(tx - cam.x) < 0.05) cam.x = tx;
+        if (Math.abs(ty - cam.y) < 0.05) cam.y = ty;
+      }
+    }
+    clampCamera();
+  }
+
+  function updateZoomUi() {
+    if (zoomLabel) zoomLabel.textContent = cam.zoom.toFixed(1) + '×';
+    if (zoomOutBtn) zoomOutBtn.disabled = cam.zoom <= 1.001;
+    if (zoomInBtn) zoomInBtn.disabled = cam.zoom >= ZOOM_MAX - 0.001;
+  }
+
+  function setCameraZoom(target) {
+    target = Math.min(ZOOM_MAX, Math.max(1, target));
+    if (Math.abs(target - cam.zoom) < 0.0001) return;
+    cam.zoom = target;
+    if (cam.zoom <= 1.0001) {
+      cam.zoom = 1;
+      cam.follow = true;
+      if (fullMapMode) {
+        snapCameraToHead();
+      } else {
+        cam.x = SIZE / 2;
+        cam.y = SIZE / 2;
+      }
+    } else if (cam.follow) {
+      snapCameraToHead();
+    } else {
+      clampCamera();
+    }
+    updateZoomUi();
+  }
+
+  function recenterCamera() {
+    cam.follow = true;
+    if (fullMapMode || cam.zoom > 1) snapCameraToHead();
+    else {
+      cam.x = SIZE / 2;
+      cam.y = SIZE / 2;
+    }
+    clampCamera();
+  }
+
+  // 随机出生点：避免贴边、尽量远离其他蛇，并让初始身体完整落在棋盘内
+  function pickSpawn() {
+    const margin = 80;
+    for (let attempt = 0; attempt < 120; attempt++) {
+      const x = margin + Math.random() * (SIZE - margin * 2);
+      const y = margin + Math.random() * (SIZE - margin * 2);
+      const toCenter = Math.atan2(SIZE / 2 - y, SIZE / 2 - x);
+      const heading = toCenter + (Math.random() - 0.5) * 0.9;
+      const tailX = x - Math.cos(heading) * INITIAL_LENGTH;
+      const tailY = y - Math.sin(heading) * INITIAL_LENGTH;
+      const pad = SNAKE_R + 6;
+      if (tailX < pad || tailX > SIZE - pad || tailY < pad || tailY > SIZE - pad) continue;
+
+      let safe = true;
+      const clearance = SNAKE_R * 7;
+      for (const r of remotes.values()) {
+        if (!r.alive) continue;
+        const rp = r.path;
+        for (let i = 0; i < rp.length; i += 6) {
+          const dx = rp[i].x - x;
+          const dy = rp[i].y - y;
+          if (dx * dx + dy * dy < clearance * clearance) { safe = false; break; }
+        }
+        if (!safe) break;
+      }
+      if (!safe) continue;
+      return { x, y, heading };
+    }
+    return { x: SIZE / 2, y: SIZE / 2, heading: 0 };
+  }
+
+  function buildInitialPath(x, y, heading) {
+    const pts = [];
+    const dx = Math.cos(heading);
+    const dy = Math.sin(heading);
+    for (let d = 0; d <= INITIAL_LENGTH; d += 2) {
+      pts.push({ x: x - dx * d, y: y - dy * d });
+    }
+    return pts;
+  }
+
+  function reset() {
+    const spawn = pickSpawn();
+    state.path = buildInitialPath(spawn.x, spawn.y, spawn.heading);
+    state.heading = spawn.heading;
+    state.targetAngle = spawn.heading;
+    state.control = 'pointer';
+    state.score = 0;
+    state.eaten = 0;
+    state.targetLength = INITIAL_LENGTH;
+    state.speed = computeSpeed();
+    state.acc = 0;
+    state.reason = '';
+    state.deathCause = 'wall';
+    state.shieldUntil = performance.now() + SHIELD_MS;
+    activeTouches.clear();
+    pinch = null;
+    gestureLock = false;
+    mousePan = null;
+    hideJoystick();
+    ghostFoods.length = 0;
+    pointer.inside = false;
+    cam.follow = true;
+    if (fullMapMode || cam.zoom > 1) snapCameraToHead();
+    else {
+      cam.x = SIZE / 2;
+      cam.y = SIZE / 2;
+    }
+    updateHud();
+    markLeaderboardDirty();
+  }
+
+  function updateHud() {
+    scoreEl.textContent = String(state.score);
+    bestEl.textContent = String(state.best);
+  }
+
+  function bumpScore() {
+    scoreEl.classList.remove('bump');
+    void scoreEl.offsetWidth; // 触发重排以重播动画
+    scoreEl.classList.add('bump');
+  }
+
+  // 单机（或断线）时由本地负责生成小零食；联机时零食由服务器统一下发
+  let localFoodId = -1;
+  function randomAmbientType() {
+    const r = Math.random();
+    if (r < 0.08) return 2; // 金苹果（少）
+    if (r < 0.30) return 1; // 小浆果
+    return 0;               // 苹果
+  }
+
+  function spawnLocalFood() {
+    const path = state.path;
+    const head = path[0];
+    let fallback = null;
+    for (let attempt = 0; attempt < 120; attempt++) {
+      // 零食放在细分小格的中心
+      const col = 2 + Math.floor(Math.random() * (GRID - 4));
+      const row = 2 + Math.floor(Math.random() * (GRID - 4));
+      const x = (col + 0.5) * CELL;
+      const y = (row + 0.5) * CELL;
+
+      let blocked = false;
+      for (let i = 0; i < path.length; i += 3) {
+        const dx = path[i].x - x;
+        const dy = path[i].y - y;
+        if (dx * dx + dy * dy < 30 * 30) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      for (const f of state.foods) {
+        const dx = f.x - x;
+        const dy = f.y - y;
+        if (dx * dx + dy * dy < 26 * 26) { blocked = true; break; }
+      }
+      if (blocked) continue;
+
+      const hx = x - head.x;
+      const hy = y - head.y;
+      if (hx * hx + hy * hy > 55 * 55) {
+        const type = state.foods.some((f) => f.type === 0) ? randomAmbientType() : 0;
+        state.foods.push({ id: localFoodId--, x, y, type });
+        return;
+      }
+      if (!fallback) fallback = { x, y };
+    }
+    const pos = fallback || { x: SIZE / 2, y: SIZE / 2 };
+    state.foods.push({ id: localFoodId--, x: pos.x, y: pos.y, type: 0 });
+  }
+
+  function ensureLocalAmbient() {
+    if (net.connected) return;
+    let guard = 0;
+    while (state.foods.filter((f) => f.type !== 3).length < LOCAL_AMBIENT_TARGET && guard++ < 50) {
+      spawnLocalFood();
+    }
+  }
+
+  // ---------- 多人联机（WebSocket 房间） ----------
+  const remotes = new Map();        // 其他玩家：id -> { name, hue, path, alive, x, y, heading, len, score }
+  const pendingEats = new Map();    // 本地刚吃掉的苹果 id -> 过期时间（防止服务器旧列表把它加回来）
+  const botHitReports = new Map();  // 蛇机 id -> 上次上报「蛇机头撞到蛇身」的时间（避免连续重复上报）
+  let lastRemoteBotHitCheck = 0;
+  let selfHue = 150;
+  let lbDirty = true;
+  let lastLbAt = 0;
+  let steeringClock = 0;
+
+  const net = {
+    enabled: MP_ENABLED,
+    ws: null,
+    connected: false,
+    id: null,
+    name: '我',
+    lastSend: 0,
+    retryTimer: null,
+    status: 'off',
+    inbox: [],
+  };
+
+  function setNetStatus(status) {
+    net.status = status;
+    if (netBanner) {
+      if (!net.enabled || status === 'online' || status === 'off') {
+        netBanner.hidden = true;
+      } else {
+        let banner = '';
+        if (status === 'connecting') banner = '多人联机 · 连接中…';
+        else if (status === 'reconnecting') banner = '已离线，看不到蛇机 · 正在重连…（一直不恢复请重新打开最新链接）';
+        else if (status === 'full') banner = '房间已满，暂时无法连接';
+        netBanner.textContent = banner;
+        netBanner.hidden = !banner;
+      }
+    }
+    if (!subEl) return;
+    if (!net.enabled) { subEl.textContent = 'Snake Arcade'; return; }
+    if (status === 'online') subEl.textContent = '多人联机 · 已连接';
+    else if (status === 'connecting') subEl.textContent = '多人联机 · 连接中…';
+    else if (status === 'reconnecting') subEl.textContent = '多人联机 · 重连中…';
+    else if (status === 'full') subEl.textContent = '多人联机 · 房间已满';
+    else subEl.textContent = '多人联机';
+  }
+
+  function markLeaderboardDirty() { lbDirty = true; }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function updateLeaderboard(force) {
+    if (!net.enabled || !net.connected) {
+      if (mpPanel) mpPanel.hidden = true;
+      if (lbBtn) lbBtn.classList.remove('active');
+      return;
+    }
+    // 手机默认收起排行榜；别每 250ms 在后台重建隐藏的 DOM（会造成周期性掉帧）。
+    // 展开时按钮点击会 force 重建一次。
+    if (!lbOpen) {
+      if (mpPanel) mpPanel.hidden = true;
+      if (lbBtn) lbBtn.classList.remove('active');
+      lbDirty = false;
+      return;
+    }
+    const now = performance.now();
+    if (!force && (!lbDirty || now - lastLbAt < 250)) return;
+    lbDirty = false;
+    lastLbAt = now;
+
+    const rows = [];
+    if (state.status === 'playing' || state.status === 'paused') {
+      rows.push({ name: net.name, hue: selfHue, score: state.score, self: true });
+    }
+    for (const r of remotes.values()) {
+      if (r.alive) rows.push({ name: r.name, hue: r.hue, score: r.score, self: false });
+    }
+    rows.sort((a, b) => b.score - a.score);
+
+    if (!mpPanel || !mpList) return;
+    // 手机上默认收起排行榜，点顶部奖杯按钮才展开，避免挡住左上角棋盘
+    mpPanel.hidden = !lbOpen;
+    if (lbBtn) {
+      if (lbOpen) lbBtn.classList.add('active');
+      else lbBtn.classList.remove('active');
+    }
+    if (!rows.length) {
+      mpList.innerHTML = '<div class="mp-empty">等待加入…</div>';
+      return;
+    }
+    mpList.innerHTML = rows.slice(0, 6).map(function (r, i) {
+      const name = escapeHtml(r.name) + (r.self ? ' · 你' : '');
+      return '<div class="mp-row' + (r.self ? ' self' : '') + '">' +
+        '<span class="mp-name" style="color:hsl(' + r.hue + ', 80%, 74%)">' + (i + 1) + '. ' + name + '</span>' +
+        '<span class="mp-score">' + r.score + '</span></div>';
+    }).join('');
+  }
+
+  function addRemote(p) {
+    const rawPath = Array.isArray(p.p) ? p.p : [];
+    const path = [];
+    for (const a of rawPath) {
+      if (!Array.isArray(a)) continue;
+      const x = Number(a[0]);
+      const y = Number(a[1]);
+      if (Number.isFinite(x) && Number.isFinite(y)) path.push({ x, y });
+    }
+    const hx = Number(p.x);
+    const hy = Number(p.y);
+    const head = path.length ? path[0] : { x: Number.isFinite(hx) ? hx : 0, y: Number.isFinite(hy) ? hy : 0 };
+    if (!path.length) path.push({ x: head.x, y: head.y });
+    const tx = Number.isFinite(hx) ? hx : head.x;
+    const ty = Number.isFinite(hy) ? hy : head.y;
+    const remoteName = String(p.name || '玩家');
+    remotes.set(p.id, {
+      id: p.id,
+      name: remoteName,
+      hue: Number.isFinite(Number(p.hue)) ? Number(p.hue) : 150,
+      isBot: p.isBot === true || remoteName.startsWith('蛇机'),
+      alive: true,
+      x: tx,
+      y: ty,
+      target: { x: tx, y: ty },          // 最新收到的目标位置
+      targetAt: performance.now(),       // 收到该目标的时间
+      smoothHead: { x: head.x, y: head.y }, // 画面平滑追踪的位置
+      moveAngle: Number(p.h) || 0,       // 虚拟蛇当前前进方向
+      renderSpeed: 0,                    // 虚拟蛇当前速度（受加减速限制）
+      drawHeading: Number(p.h) || 0,
+      heading: Number(p.h) || 0,
+      speed: Number(p.sp) || 0,
+      len: Number(p.l) || 84,
+      score: Number(p.s) || 0,
+      // sh=0 时必须设成 0：如果设成 performance.now()，会比本帧 rAF 的 now 略大，
+      // 导致每个位置包都在画面里闪一帧极淡的保护罩（蛇机看起来一直戴着“头盔”）
+      shieldUntil: Number(p.sh) > 0 ? performance.now() + Number(p.sh) : 0,
+      path,
+    });
+  }
+
+  function trimRemotePath(r) {
+    const pts = r.path;
+    const target = r.len;
+    let acc = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i].x - pts[i - 1].x;
+      const dy = pts[i].y - pts[i - 1].y;
+      const d = Math.hypot(dx, dy);
+      if (acc + d >= target) {
+        const t = d > 0 ? (target - acc) / d : 0;
+        const tx = pts[i - 1].x + dx * t;
+        const ty = pts[i - 1].y + dy * t;
+        pts.length = i;
+        pts.push({ x: tx, y: ty });
+        return;
+      }
+      acc += d;
+    }
+  }
+
+  // 远端蛇：按对方上报的速度/朝向做短时外推，再让一只“虚拟蛇”用受限的转向率和加减速去追
+  // 网络抖动会让目标位置跳变，但画面上的蛇只能以有限角速度/加速度修正，所以不会出现尖锐棱角
+  function updateRemotes(dtMs) {
+    if (!remotes.size) return;
+    const dtSec = Math.min(0.05, Math.max(0.0015, dtMs / 1000));
+    const now = performance.now();
+    for (const r of remotes.values()) {
+      if (!r.alive || !r.path.length) continue;
+      const target = r.target || { x: r.x, y: r.y };
+
+      // 目标包可能延迟很高：用最近一次上报的速度和朝向继续往前推一小段
+      let tx = target.x;
+      let ty = target.y;
+      const ageMs = Math.min(REMOTE_PREDICT_MAX_MS, Math.max(0, now - (r.targetAt || now)));
+      if (r.speed > 1) {
+        const dist = (r.speed * ageMs) / 1000;
+        tx += Math.cos(r.heading) * dist;
+        ty += Math.sin(r.heading) * dist;
+        tx = Math.min(SIZE - SNAKE_R, Math.max(SNAKE_R, tx));
+        ty = Math.min(SIZE - SNAKE_R, Math.max(SNAKE_R, ty));
+      }
+
+      const sh = r.smoothHead || (r.smoothHead = { x: r.path[0].x, y: r.path[0].y });
+      if (typeof r.moveAngle !== 'number' || !Number.isFinite(r.moveAngle)) r.moveAngle = r.heading || 0;
+      if (typeof r.renderSpeed !== 'number' || !Number.isFinite(r.renderSpeed)) r.renderSpeed = 0;
+
+      const dx = tx - sh.x;
+      const dy = ty - sh.y;
+      const dist = Math.hypot(dx, dy);
+      const desiredAngle = dist > 0.25 ? Math.atan2(dy, dx) : r.moveAngle;
+      // 与真实蛇的转向能力接近：慢蛇约 5.2 rad/s，快蛇随速度提高；仍然限制在一帧内可转过的角度
+      const turnStep = Math.max(REMOTE_TURN_RATE_MIN, (r.speed || 0) / TURN_RADIUS) * dtSec;
+      const diff = wrapAngle(desiredAngle - r.moveAngle);
+      r.moveAngle = wrapAngle(r.moveAngle + Math.max(-turnStep, Math.min(turnStep, diff)));
+
+      // 追赶速度只允许比真实速度快一点，避免网络延迟时远端蛇/蛇机“突然加速冲出去”
+      const vmax = Math.max(120, (r.speed || 0) * 1.08 + 10);
+      const desiredSpeed = dist < 0.25 ? 0 : Math.min(vmax, dist * REMOTE_FOLLOW_RATE);
+      const dv = desiredSpeed - r.renderSpeed;
+      if (dv > 0) r.renderSpeed += Math.min(dv, REMOTE_ACCEL * dtSec);
+      else r.renderSpeed += Math.max(dv, -REMOTE_DECEL * dtSec);
+      r.renderSpeed = Math.max(0, r.renderSpeed);
+
+      sh.x += Math.cos(r.moveAngle) * r.renderSpeed * dtSec;
+      sh.y += Math.sin(r.moveAngle) * r.renderSpeed * dtSec;
+      if (sh.x < SNAKE_R) sh.x = SNAKE_R;
+      if (sh.x > SIZE - SNAKE_R) sh.x = SIZE - SNAKE_R;
+      if (sh.y < SNAKE_R) sh.y = SNAKE_R;
+      if (sh.y > SIZE - SNAKE_R) sh.y = SIZE - SNAKE_R;
+
+      r.drawHeading = r.renderSpeed > 8 ? r.moveAngle : (r.heading || 0);
+
+      const p0 = r.path[0];
+      if (Math.hypot(sh.x - p0.x, sh.y - p0.y) >= 0.7) {
+        r.path.unshift({ x: sh.x, y: sh.y });
+        trimRemotePath(r);
+      }
+      r.x = sh.x;
+      r.y = sh.y;
+    }
+  }
+
+  function applyServerFoods(list) {
+    const now = performance.now();
+    for (const [id, until] of pendingEats) {
+      if (until <= now) pendingEats.delete(id);
+    }
+    const out = [];
+    if (Array.isArray(list)) {
+      for (const item of list) {
+        if (!Array.isArray(item) || item.length < 3) continue;
+        const id = item[0];
+        const x = item[1];
+        const y = item[2];
+        const rawType = item[3];
+        if (typeof id !== 'number' || typeof x !== 'number' || typeof y !== 'number') continue;
+        const type = typeof rawType === 'number' && FOOD_DEFS[rawType] ? rawType : 0;
+        const until = pendingEats.get(id);
+        if (until && until > now) continue;
+        out.push({ id, x, y, type });
+      }
+    }
+    state.foods = out;
+    reconcileGhostFoods(out, now);
+    if (!net.connected) ensureLocalAmbient();
+  }
+
+  function sendNet(obj) {
+    if (!net.connected || !net.ws || net.ws.readyState !== 1) return;
+    try { net.ws.send(JSON.stringify(obj)); } catch (err) { /* 忽略 */ }
+  }
+
+  function roundNet(n) { return Math.round(n * 10) / 10; }
+
+  function shieldRemaining() {
+    return Math.max(0, Math.round(state.shieldUntil - performance.now()));
+  }
+
+  function networkPath() {
+    const pts = samplePath(state.path);
+    const out = [];
+    for (const p of pts) out.push([roundNet(p.x), roundNet(p.y)]);
+    if (out.length > 2800) out.length = 2800;
+    return out;
+  }
+
+  function sendSpawn() {
+    if (!net.connected) return;
+    const h = state.path[0];
+    sendNet({
+      t: 'spawn',
+      x: roundNet(h.x), y: roundNet(h.y),
+      h: Math.round(state.heading * 1000) / 1000,
+      l: Math.round(state.targetLength), s: state.score,
+      sp: Math.round(state.speed * 10) / 10,
+      sh: shieldRemaining(),
+      p: networkPath(),
+    });
+  }
+
+  function netTick(now) {
+    if (!net.connected) return;
+    if (!net.ws || net.ws.readyState !== 1) return;
+    if ((net.ws.bufferedAmount || 0) > 48000) return; // 公网隧道拥塞时别继续堆积发送队列
+    const playing = state.status === 'playing';
+    const paused = state.status === 'paused';
+    if (!playing && !paused) return;
+    const interval = playing ? SEND_INTERVAL_MS : 200;
+    if (now - net.lastSend < interval) return;
+    net.lastSend = now;
+    const h = state.path[0];
+    sendNet({
+      t: 'h',
+      x: roundNet(h.x), y: roundNet(h.y),
+      h: Math.round(state.heading * 1000) / 1000,
+      l: Math.round(state.targetLength), s: state.score,
+      sp: playing ? Math.round(state.speed * 10) / 10 : 0,
+      sh: shieldRemaining(),
+    });
+  }
+
+  function clearRemotes() {
+    remotes.clear();
+    botHitReports.clear();
+    markLeaderboardDirty();
+  }
+
+  function handleServerMessage(msg) {
+    switch (msg.t) {
+      case 'welcome': {
+        net.id = msg.id;
+        net.name = msg.name || '玩家';
+        selfHue = Number(msg.hue) || 150;
+        net.connected = true;
+        if (typeof msg.ai === 'string' && AI_LEVELS.some((l) => l.id === msg.ai)) {
+          aiDifficulty = msg.ai;
+          updateAiUi();
+        }
+        // 后加入者在这里拿到房间里已经存在的蛇和苹果（先进入者的进度）
+        remotes.clear();
+        pendingEats.clear();
+        if (Array.isArray(msg.players)) {
+          for (const p of msg.players) {
+            if (!p || p.id === net.id) continue;
+            if (p.alive) addRemote(p);
+          }
+        }
+        ghostFoods.length = 0;
+        applyServerFoods(msg.foods || []);
+        setNetStatus('online');
+        markLeaderboardDirty();
+        updateLeaderboard(true); // 首次连上时立刻显示排行榜，不等节流
+        if (aiPending) {
+          const pendingLevel = aiPending;
+          aiPending = null;
+          requestAiDifficulty(pendingLevel);
+        }
+        if (state.status === 'playing' || state.status === 'paused') sendSpawn();
+        break;
+      }
+
+      case 'ai': {
+        if (typeof msg.level === 'string' && AI_LEVELS.some((l) => l.id === msg.level)) {
+          aiDifficulty = msg.level;
+          updateAiUi();
+        }
+        break;
+      }
+
+      case 'spawn': {
+        if (msg.id === net.id) break;
+        addRemote(msg);
+        markLeaderboardDirty();
+        break;
+      }
+
+      case 'h': {
+        const r = remotes.get(msg.id);
+        if (!r) break;
+        // 只更新“目标位置”；画面上的蛇会由 updateRemotes 平滑追过去
+        r.x = msg.x; r.y = msg.y;
+        r.target = { x: msg.x, y: msg.y };
+        r.targetAt = performance.now();
+        r.heading = msg.h; r.len = msg.l; r.score = msg.s;
+        r.speed = Number(msg.sp) || 0;
+        r.shieldUntil = Number(msg.sh) > 0 ? performance.now() + Number(msg.sh) : 0;
+        markLeaderboardDirty();
+        break;
+      }
+
+      case 'dead': {
+        const r = remotes.get(msg.id);
+        if (!r) break;
+        r.alive = false;
+        r.score = Number(msg.s) || r.score;
+        r.shieldUntil = 0;
+        r.path = [];
+        markLeaderboardDirty();
+        break;
+      }
+
+      case 'leave': {
+        remotes.delete(msg.id);
+        botHitReports.delete(msg.id);
+        markLeaderboardDirty();
+        break;
+      }
+
+      case 'roster': {
+        // 服务器每秒同步一次存活玩家名单：即使死亡/离开消息遗漏，
+        // 也不会在本地留下已经不存在于服务器上的僵尸蛇。
+        if (!Array.isArray(msg.ids)) break;
+        const aliveIds = new Set(msg.ids.map((id) => Number(id)));
+        let removed = false;
+        for (const id of [...remotes.keys()]) {
+          if (!aliveIds.has(id)) {
+            remotes.delete(id);
+            botHitReports.delete(id);
+            removed = true;
+          }
+        }
+        if (removed) markLeaderboardDirty();
+        break;
+      }
+
+      case 'foods': {
+        applyServerFoods(msg.f || []);
+        break;
+      }
+
+      case 'full': {
+        setNetStatus('full');
+        break;
+      }
+
+      default:
+        break;
+    }
+  }
+
+  // 每帧最多处理一小批服务器消息，避免隧道突发造成一次长卡顿
+  function drainInbox() {
+    if (!net.inbox.length) return;
+    const start = performance.now();
+    let processed = 0;
+    while (net.inbox.length && processed < 40) {
+      const msg = net.inbox.shift();
+      processed++;
+      if (msg && typeof msg === 'object') handleServerMessage(msg);
+      if ((processed & 7) === 0 && performance.now() - start > 4) break;
+    }
+  }
+
+  function scheduleReconnect() {
+    if (net.retryTimer) return;
+    net.retryTimer = setTimeout(function () {
+      net.retryTimer = null;
+      connectMultiplayer();
+    }, 2000);
+  }
+
+  function connectMultiplayer() {
+    if (!net.enabled) return;
+    if (net.ws) return;
+    let ws;
+    try {
+      ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+    } catch (err) {
+      scheduleReconnect();
+      return;
+    }
+    net.ws = ws;
+    setNetStatus('connecting');
+
+    ws.addEventListener('message', function (ev) {
+      // 先解析，再合并高频消息；死亡/离开/出生等控制消息一条都不能丢。
+      // 以前队列满 600 条时直接丢最旧的，标签页隐藏或卡顿时可能丢掉 dead/leave，
+      // 本地就会留下一条已经不在服务器上的“僵尸蛇”。
+      if (typeof ev.data !== 'string') return;
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch (err) { return; }
+      if (!msg || typeof msg !== 'object') return;
+
+      // 位置 h（按 id 合并）、食物快照和存活名单都只需要最新一份
+      if (msg.t === 'h' || msg.t === 'foods' || msg.t === 'roster') {
+        for (let i = net.inbox.length - 1; i >= 0; i--) {
+          const q = net.inbox[i];
+          if (q.t === msg.t && (msg.t !== 'h' || q.id === msg.id)) {
+            net.inbox.splice(i, 1);
+            break;
+          }
+        }
+      }
+      net.inbox.push(msg);
+    });
+
+    ws.addEventListener('close', function () {
+      if (net.ws !== ws) return;
+      net.ws = null;
+      net.connected = false;
+      net.id = null;
+      net.inbox.length = 0;
+      clearRemotes();
+      ghostFoods.length = 0;
+      ensureLocalAmbient();
+      setNetStatus('reconnecting');
+      scheduleReconnect();
+    });
+
+    ws.addEventListener('error', function () {
+      try { ws.close(); } catch (err) { /* 忽略 */ }
+    });
+  }
+
+  function initMultiplayer() {
+    if (!net.enabled) {
+      setNetStatus('off');
+      if (mpPanel) mpPanel.hidden = true;
+      return;
+    }
+    connectMultiplayer();
+  }
+
+  // ---------- 手机横屏 ----------
+  function isPortraitViewport() {
+    return window.innerHeight > window.innerWidth;
+  }
+
+  function updateLandscapeMode() {
+    const root = document.documentElement;
+    if (!root) return;
+    const portrait = isPortraitViewport();
+    const wasFullMap = fullMapMode;
+    const useForce = COARSE_POINTER && forceLandscapeRequested;
+    const landscapeUI = COARSE_POINTER && (useForce || !portrait);
+    const rotate = useForce && portrait;
+    root.classList.toggle('landscape-ui', landscapeUI);
+    root.classList.toggle('force-rotate', rotate);
+    forceRotateActive = rotate;
+    fullMapMode = landscapeUI;
+    fullMapF = landscapeUI
+      ? Math.min(window.innerWidth, window.innerHeight) / Math.max(window.innerWidth, window.innerHeight)
+      : 1;
+    if (rotate) {
+      root.style.setProperty('--fl-width', window.innerHeight + 'px');
+      root.style.setProperty('--fl-height', window.innerWidth + 'px');
+    }
+    if (exitLandscapeBtn) exitLandscapeBtn.hidden = !useForce;
+    if (fullMapMode && !wasFullMap && state.status === 'playing' && state.path.length) {
+      // 进入全屏地图时立刻把镜头对准自己的蛇，避免旋转后的头几帧蛇在视野外
+      cam.follow = true;
+      if (typeof snapCameraToHead === 'function') snapCameraToHead();
+    }
+    if (typeof setupCanvas === 'function') setupCanvas();
+    if (typeof clampCamera === 'function') clampCamera();
+  }
+
+  function enableForcedLandscape() {
+    if (!COARSE_POINTER) return;
+    // 浏览器/微信不支持全屏或方向锁时，直接把页面资源旋转 90°：
+    // 用户把手机横过来看就是横屏布局，地图仍然铺满全屏。
+    forceLandscapeRequested = true;
+    updateLandscapeMode();
+  }
+
+  function exitForcedLandscape() {
+    forceLandscapeRequested = false;
+    orientationAttemptId += 1;
+    clearTimeout(orientationFallbackTimer);
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exitFn) {
+        try {
+          const r = exitFn.call(document);
+          if (r && typeof r.catch === 'function') r.catch(function () {});
+        } catch (err) { /* 忽略 */ }
+      }
+    }
+    const orientation = window.screen && window.screen.orientation;
+    if (orientation && typeof orientation.unlock === 'function') {
+      try { orientation.unlock(); } catch (err) { /* 忽略 */ }
+    }
+    updateLandscapeMode();
+  }
+
+  function lockLandscape() {
+    const orientation = window.screen && window.screen.orientation;
+    if (!orientation || typeof orientation.lock !== 'function') {
+      return Promise.reject(new Error('screen orientation lock unavailable'));
+    }
+    try {
+      return Promise.resolve(orientation.lock('landscape'));
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
+  // 手机开始游戏时自动尝试全屏 + 横屏；全屏/方向锁被微信或浏览器拦截时，
+  // 自动启用上面的 CSS 旋转横屏，不要求用户再专门去浏览器打开。
+  function requestMobileLandscape() {
+    if (!COARSE_POINTER) return;
+    const root = document.documentElement;
+    if (!root) return;
+    const attempt = ++orientationAttemptId;
+    clearTimeout(orientationFallbackTimer);
+    const lockOnly = function () {
+      if (attempt !== orientationAttemptId) return;
+      lockLandscape().then(function () {
+        if (attempt !== orientationAttemptId) return;
+        forceLandscapeRequested = false;
+        updateLandscapeMode();
+      }).catch(function () {
+        if (attempt !== orientationAttemptId) return;
+        enableForcedLandscape();
+      });
+    };
+    const inFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (inFullscreen) {
+      lockOnly();
+      return;
+    }
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!request) {
+      lockOnly();
+      return;
+    }
+    try {
+      const result = root.requestFullscreen
+        ? root.requestFullscreen()
+        : root.webkitRequestFullscreen();
+      if (result && typeof result.then === 'function') {
+        result.then(lockOnly).catch(function () {
+          if (attempt !== orientationAttemptId) return;
+          enableForcedLandscape();
+        });
+      } else {
+        lockOnly();
+      }
+    } catch (err) {
+      if (attempt === orientationAttemptId) enableForcedLandscape();
+    }
+    // 微信/内置浏览器若既不报错也不真正旋转，兜底超时后同样切到 CSS 横屏
+    orientationFallbackTimer = setTimeout(function () {
+      if (attempt !== orientationAttemptId) return;
+      if (forceLandscapeRequested) return;
+      if (COARSE_POINTER && state.status === 'playing' && isPortraitViewport()) {
+        enableForcedLandscape();
+      }
+    }, 1200);
+  }
+
+  // ---------- 流程控制 ----------
+  function startNewGame() {
+    requestMobileLandscape();
+    reset();
+    state.status = 'playing';
+    overlay.classList.add('hidden');
+    ensureAudio();
+    sfx.start();
+    markLeaderboardDirty();
+    sendSpawn(); // 联机时把自己（重新）出现在房间里
+  }
+
+  function resumeGame() {
+    if (state.status !== 'paused') return;
+    state.status = 'playing';
+    overlay.classList.add('hidden');
+    ensureAudio();
+    requestMobileLandscape();
+  }
+
+  function pauseGame() {
+    if (state.status !== 'playing') return;
+    state.status = 'paused';
+    hideJoystick();
+    showOverlay('paused');
+  }
+
+  function finish(status) {
+    state.status = status;
+    if (state.score > state.best) {
+      state.best = state.score;
+      writeStore(BEST_KEY, String(state.best));
+    }
+    updateHud();
+    sfx.over();
+    const head = state.path[0];
+    // 联机时通知其他人：我的蛇消失了；撞到别的蛇时服务器会把蛇身变成沿途的蛇身零食
+    sendNet({ t: 'dead', cause: state.deathCause, x: roundNet(head.x), y: roundNet(head.y) });
+    markLeaderboardDirty();
+    hideJoystick();
+    showOverlay(status);
+  }
+
+  function die(reason, cause) {
+    state.reason = reason;
+    state.deathCause = cause || 'wall';
+    finish('over');
+  }
+
+  function showOverlay(kind) {
+    let title, text, btn, hint;
+    if (kind === 'ready') {
+      title = '贪吃蛇';
+      text = '<b>移动鼠标</b>控向；手机<b>按住棋盘拖动虚拟摇杆</b>控向<br>吃苹果和小零食变长，<b>刚出生有 3 秒保护罩</b><br>保护罩消失后，撞到<b>地图边界</b>或<b>你的蛇头</b>撞到别的蛇都会结束；蛇机的头撞到你会是蛇机死<br>被撞死的蛇会沿身体留下蛇身零食，越长掉得越多';
+      btn = '开始游戏';
+      hint = '空格 暂停 · R 重新开始';
+      if (COARSE_POINTER) {
+        text += '<br><span class="mp-tip">按住棋盘会出现透明摇杆；双指缩放/拖动地图；开始游戏后自动切横屏</span>';
+      }
+      if (MP_ENABLED) {
+        if (IS_LOCAL_HOST) {
+          text += '<br><span class="mp-tip">你是房主：本机直连更快；房间会随机出现蛇机；请把启动窗口里打印的公网链接发给朋友</span>';
+          hint = '本机直连 · 空格 暂停 · R 重开';
+        } else {
+          text += '<br><span class="mp-tip">把当前网址发给朋友，她随时加入都能看到你现在的进度；房间会随机出现蛇机</span>';
+          hint = '空格 暂停 · R 重开 · 分享网址即可一起玩';
+        }
+      }
+    } else if (kind === 'paused') {
+      title = '已暂停';
+      text = '休息一下，按 <b>空格</b> 或点击这里继续';
+      btn = '继续游戏';
+      hint = 'R 重新开始';
+    } else {
+      title = '游戏结束';
+      text = state.reason + '<br>本局得分 <b>' + state.score + '</b> · 最高分 <b>' + state.best + '</b>';
+      btn = '再来一局';
+      hint = '空格 / R 重新开始';
+    }
+    ovTitle.textContent = title;
+    ovText.innerHTML = text;
+    ctaBtn.textContent = btn;
+    ovHint.textContent = hint;
+    overlay.classList.remove('hidden');
+    state.overlayAt = performance.now();
+  }
+
+  function primaryAction() {
+    switch (state.status) {
+      case 'ready':
+      case 'over':
+        startNewGame();
+        break;
+      case 'playing':
+        pauseGame();
+        break;
+      case 'paused':
+        resumeGame();
+        break;
+    }
+  }
+
+  // ---------- 输入 ----------
+  function steerKey(d) {
+    if (state.status === 'ready') startNewGame();
+    if (state.status !== 'playing') return;
+    state.control = 'key';
+    state.targetAngle = Math.atan2(d.y, d.x);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    const key = e.key;
+
+    if (key === ' ' || key === 'Spacebar') {
+      e.preventDefault();
+      if (e.repeat) return;
+      ensureAudio();
+      primaryAction();
+      return;
+    }
+
+    if (key === 'p' || key === 'P') {
+      if (e.repeat) return;
+      if (state.status === 'playing') pauseGame();
+      else if (state.status === 'paused') resumeGame();
+      return;
+    }
+
+    if (key === 'r' || key === 'R') {
+      if (e.repeat) return;
+      startNewGame();
+      return;
+    }
+
+    if (key === '1' || key === '2' || key === '3') {
+      if (e.repeat) return;
+      setSpeedIndex(Number(key) - 1);
+      return;
+    }
+
+    if (key === 'Enter') {
+      if (e.repeat) return;
+      const s = state.status;
+      if (s === 'ready' || s === 'over') startNewGame();
+      return;
+    }
+
+    const name = KEY_DIRS[key];
+    if (name) {
+      e.preventDefault();
+      ensureAudio();
+      steerKey(DIRS[name]);
+    }
+  });
+
+  overlay.addEventListener('click', () => {
+    if (performance.now() - state.overlayAt < 250) return; // 防误触
+    if (state.status === 'paused') resumeGame();
+    else if (state.status === 'ready' || state.status === 'over') startNewGame();
+  });
+
+  dpad.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('[data-dir]');
+    if (!btn) return;
+    e.preventDefault();
+    ensureAudio();
+    steerKey(DIRS[btn.dataset.dir]);
+  });
+
+  boardWrap.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // 事件坐标 -> 画布本地归一化坐标。
+  // 微信等环境不支持系统横屏时，整个页面会被 CSS 旋转 90°，这里负责把触摸点转回页面本地坐标。
+  function clientToCanvasUV(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    let dx = clientX - (rect.left + rect.width / 2);
+    let dy = clientY - (rect.top + rect.height / 2);
+    if (forceRotateActive) {
+      // 页面顺时针旋转 90°：屏幕位移 (dx,dy) 对应本地 (dy,-dx)
+      const lx = dy;
+      const ly = -dx;
+      dx = lx;
+      dy = ly;
+    }
+    return {
+      u: 0.5 + dx / rect.width,
+      v: 0.5 + dy / rect.height,
+    };
+  }
+
+  // 事件坐标 -> 棋盘容器本地像素坐标（虚拟摇杆和旋转后的界面都要用）
+  function clientToBoardLocal(clientX, clientY) {
+    const rect = boardWrap.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    let dx = clientX - (rect.left + rect.width / 2);
+    let dy = clientY - (rect.top + rect.height / 2);
+    if (forceRotateActive) {
+      const lx = dy;
+      const ly = -dx;
+      dx = lx;
+      dy = ly;
+    }
+    const w = boardWrap.offsetWidth || rect.width;
+    const h = boardWrap.offsetHeight || rect.height;
+    return { x: dx + w / 2, y: dy + h / 2, w, h };
+  }
+
+  // 鼠标 / 手指在棋盘上移动：跟随光标；离开棋盘后保持直行
+  function clientToWorld(clientX, clientY) {
+    const uv = clientToCanvasUV(clientX, clientY);
+    if (!uv) return null;
+    const u = uv.u;
+    const v = uv.v;
+    return {
+      x: cam.x + (u - 0.5) * SIZE / cam.zoom,
+      y: cam.y + (v - 0.5) * SIZE / cam.zoom,
+      u, v,
+      insideScreen: u >= 0 && u <= 1 && v >= 0 && v <= 1,
+    };
+  }
+
+  function pointerToBoard(e) {
+    const p = clientToWorld(e.clientX, e.clientY);
+    if (!p) return null;
+    return {
+      x: p.x,
+      y: p.y,
+      inside: p.insideScreen && p.x >= 0 && p.x <= SIZE && p.y >= 0 && p.y <= SIZE,
+    };
+  }
+
+  // 相机变化后，把仍在棋盘上的指针/手指重新映射到世界坐标（否则会追着旧位置转）
+  function syncPointerWorld() {
+    if (!pointer.inside || !Number.isFinite(pointer.clientX) || !Number.isFinite(pointer.clientY)) return;
+    const p = clientToWorld(pointer.clientX, pointer.clientY);
+    if (!p) return;
+    if (!p.insideScreen) {
+      pointer.inside = false;
+      return;
+    }
+    pointer.x = p.x;
+    pointer.y = p.y;
+  }
+
+  function isUiTarget(target) {
+    return !!(target && typeof target.closest === 'function' &&
+      target.closest('button, .overlay, .zoom-bar, .mp-panel, .panel'));
+  }
+
+  function setJoystickKnob(dx, dy) {
+    if (!joystickKnob) return;
+    joystickKnob.style.transform = 'translate(-50%, -50%) translate(' + dx + 'px, ' + dy + 'px)';
+  }
+
+  function hideJoystick() {
+    joy.active = false;
+    joy.id = null;
+    joy.angle = null;
+    joy.dx = 0;
+    joy.dy = 0;
+    joy.visible = false;
+    joy.returning = false;
+    joy.vx = 0;
+    joy.vy = 0;
+    joy.vxVel = 0;
+    joy.vyVel = 0;
+    if (joystickEl) joystickEl.classList.remove('active');
+    if (joystickKnob) joystickKnob.style.transform = 'translate(-50%, -50%)';
+  }
+
+  // 松手后的弹簧回中，回到中心后再隐藏外圈
+  function finishJoystickHide() {
+    joy.visible = false;
+    joy.returning = false;
+    joy.dx = 0;
+    joy.dy = 0;
+    joy.vx = 0;
+    joy.vy = 0;
+    joy.vxVel = 0;
+    joy.vyVel = 0;
+    if (joystickEl) joystickEl.classList.remove('active');
+    if (joystickKnob) joystickKnob.style.transform = 'translate(-50%, -50%)';
+  }
+
+  function beginJoystick(e) {
+    const local = clientToBoardLocal(e.clientX, e.clientY);
+    if (!local) return false;
+    joy.active = true;
+    joy.id = e.pointerId;
+    joy.baseX = local.x;
+    joy.baseY = local.y;
+    joy.clientX = e.clientX;
+    joy.clientY = e.clientY;
+    joy.rotated = forceRotateActive;
+    joy.dx = 0;
+    joy.dy = 0;
+    joy.angle = null;
+    joy.visible = true;
+    joy.returning = false;
+    joy.vx = 0;
+    joy.vy = 0;
+    joy.vxVel = 0;
+    joy.vyVel = 0;
+    state.control = 'joystick';
+    pointer.inside = false;
+    if (joystickEl) {
+      joystickEl.style.left = local.x + 'px';
+      joystickEl.style.top = local.y + 'px';
+      joystickEl.classList.add('active');
+    }
+    setJoystickKnob(0, 0);
+    ensureAudio();
+    return true;
+  }
+
+  function updateJoystick(e) {
+    if (!joy.active || joy.id !== e.pointerId) return;
+    // 直接用按下时的坐标与当前 client 坐标求位移，旋转横屏时做逆旋转。
+    // 这样每次 pointermove 都不再读取 getBoundingClientRect / 触发布局计算。
+    const cdx = e.clientX - joy.clientX;
+    const cdy = e.clientY - joy.clientY;
+    let dx = joy.rotated ? cdy : cdx;
+    let dy = joy.rotated ? -cdx : cdy;
+    const len = Math.hypot(dx, dy);
+    if (len > JOY_MAX) {
+      dx = (dx / len) * JOY_MAX;
+      dy = (dy / len) * JOY_MAX;
+    }
+    joy.dx = dx;
+    joy.dy = dy;
+    joy.angle = len > JOY_DEADZONE ? Math.atan2(dy, dx) : null;
+    state.control = 'joystick';
+    // 中间圆不在这里直接瞬移；由 updateJoystickSpring 用弹簧跟随，产生拉扯回弹感。
+  }
+
+  function endJoystick(pointerId) {
+    if (pointerId !== undefined && joy.id !== pointerId) return;
+    joy.active = false;
+    joy.id = null;
+    joy.angle = null;
+    joy.dx = 0;
+    joy.dy = 0;
+    joy.returning = true;
+  }
+
+  // 中间圆的弹簧跟随：拖动时稍微滞后于手指，松手后带回弹地收回中心。
+  function updateJoystickSpring(dtMs) {
+    if (!joy.visible) return;
+    let remain = Math.min(0.05, Math.max(0, dtMs / 1000));
+    if (remain <= 0) return;
+    const tx = joy.returning ? 0 : joy.dx;
+    const ty = joy.returning ? 0 : joy.dy;
+    while (remain > 0) {
+      const step = Math.min(0.016, remain);
+      remain -= step;
+      const ax = (tx - joy.vx) * JOY_SPRING_STIFFNESS - joy.vxVel * JOY_SPRING_DAMPING;
+      const ay = (ty - joy.vy) * JOY_SPRING_STIFFNESS - joy.vyVel * JOY_SPRING_DAMPING;
+      joy.vxVel += ax * step;
+      joy.vyVel += ay * step;
+      joy.vx += joy.vxVel * step;
+      joy.vy += joy.vyVel * step;
+    }
+    setJoystickKnob(joy.vx, joy.vy);
+    if (joy.returning) {
+      const d = Math.hypot(joy.vx, joy.vy);
+      const v = Math.hypot(joy.vxVel, joy.vyVel);
+      if (d < 0.35 && v < 4) finishJoystickHide();
+    }
+  }
+
+  function beginPinch() {
+    const pts = [...activeTouches.entries()];
+    if (pts.length < 2) return;
+    hideJoystick();
+    const a = pts[0][1];
+    const b = pts[1][1];
+    const mid = clientToWorld((a.x + b.x) / 2, (a.y + b.y) / 2);
+    if (!mid) return;
+    pinch = {
+      idA: pts[0][0],
+      idB: pts[1][0],
+      dist0: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      zoom0: cam.zoom,
+      worldX: mid.x,
+      worldY: mid.y,
+    };
+    gestureLock = true;
+    pointer.inside = false;
+    cam.follow = false;
+  }
+
+  function updatePinch() {
+    if (!pinch) return;
+    const a = activeTouches.get(pinch.idA);
+    const b = activeTouches.get(pinch.idB);
+    if (!a || !b) return;
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (!dist) return;
+    const midUV = clientToCanvasUV((a.x + b.x) / 2, (a.y + b.y) / 2);
+    if (!midUV) return;
+    const u = midUV.u;
+    const v = midUV.v;
+    const z = Math.min(ZOOM_MAX, Math.max(1, pinch.zoom0 * dist / pinch.dist0));
+    if (z <= 1.0005) {
+      cam.zoom = 1;
+      cam.follow = true;
+      if (fullMapMode) {
+        snapCameraToHead();
+      } else {
+        cam.x = SIZE / 2;
+        cam.y = SIZE / 2;
+      }
+    } else {
+      cam.zoom = z;
+      cam.x = pinch.worldX - (u - 0.5) * SIZE / z;
+      cam.y = pinch.worldY - (v - 0.5) * SIZE / z;
+      cam.follow = false;
+      clampCamera();
+    }
+    updateZoomUi();
+  }
+
+  function beginMousePan(e) {
+    mousePan = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    pointer.inside = false;
+    cam.follow = false;
+    try { boardWrap.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+  }
+
+  function updateMousePan(e) {
+    if (!mousePan) return;
+    const prev = clientToCanvasUV(mousePan.x, mousePan.y);
+    const now = clientToCanvasUV(e.clientX, e.clientY);
+    if (!prev || !now) return;
+    const du = now.u - prev.u;
+    const dv = now.v - prev.v;
+    cam.x -= du * SIZE / cam.zoom;
+    cam.y -= dv * SIZE / cam.zoom;
+    mousePan.x = e.clientX;
+    mousePan.y = e.clientY;
+    clampCamera();
+  }
+
+  function endPointerInteraction(e) {
+    if (e.pointerType === 'touch') {
+      endJoystick(e.pointerId);
+      activeTouches.delete(e.pointerId);
+      if (activeTouches.size >= 2) {
+        pinch = null;
+        beginPinch();
+      } else {
+        pinch = null;
+      }
+      if (activeTouches.size === 0) {
+        gestureLock = false;
+        pointer.inside = false;
+      }
+      try {
+        if (boardWrap.hasPointerCapture && boardWrap.hasPointerCapture(e.pointerId)) {
+          boardWrap.releasePointerCapture(e.pointerId);
+        }
+      } catch (err) { /* 忽略 */ }
+      return;
+    }
+    if (mousePan && mousePan.id === e.pointerId) {
+      mousePan = null;
+      try {
+        if (boardWrap.hasPointerCapture && boardWrap.hasPointerCapture(e.pointerId)) {
+          boardWrap.releasePointerCapture(e.pointerId);
+        }
+      } catch (err) { /* 忽略 */ }
+    }
+  }
+
+  boardWrap.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') {
+      if (activeTouches.has(e.pointerId)) {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinch && activeTouches.size >= 2) {
+          updatePinch();
+          return;
+        }
+        if (gestureLock) return;
+        if (joy.active && joy.id === e.pointerId) {
+          updateJoystick(e);
+          return;
+        }
+      }
+      return;
+    } else if (mousePan && mousePan.id === e.pointerId) {
+      updateMousePan(e);
+      return;
+    }
+    if (isUiTarget(e.target)) {
+      pointer.inside = false;
+      return;
+    }
+    const p = pointerToBoard(e);
+    if (!p) return;
+    const prevInside = pointer.inside;
+    const moved = Math.hypot(p.x - pointer.x, p.y - pointer.y);
+    pointer.clientX = e.clientX;
+    pointer.clientY = e.clientY;
+    pointer.x = p.x;
+    pointer.y = p.y;
+    pointer.inside = p.inside;
+    if (state.status !== 'playing' || !pointer.inside) return;
+    // 使用键盘时，只有鼠标明显移动（或触摸）才切回鼠标跟随，避免手抖误切
+    if (e.pointerType === 'touch' || !prevInside || state.control !== 'key' || moved > 2) {
+      state.control = 'pointer';
+    }
+  });
+
+  boardWrap.addEventListener('pointerdown', (e) => {
+    if (isUiTarget(e.target)) return;
+    if (e.pointerType === 'touch') {
+      if (state.status !== 'playing') return;
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { boardWrap.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      if (activeTouches.size >= 2) {
+        if (!pinch) beginPinch();
+        return;
+      }
+      if (gestureLock) return;
+      beginJoystick(e);
+      return;
+    }
+    if (e.pointerType === 'mouse' && e.button === 2) {
+      if (state.status === 'playing' && cam.zoom > 1) beginMousePan(e);
+      return;
+    }
+
+    const p = pointerToBoard(e);
+    if (!p) return;
+    pointer.clientX = e.clientX;
+    pointer.clientY = e.clientY;
+    pointer.x = p.x;
+    pointer.y = p.y;
+    pointer.inside = p.inside;
+    if (state.status === 'playing' && pointer.inside) {
+      state.control = 'pointer';
+      ensureAudio();
+    }
+  });
+
+  boardWrap.addEventListener('pointerup', endPointerInteraction);
+  boardWrap.addEventListener('pointercancel', endPointerInteraction);
+  boardWrap.addEventListener('pointerleave', () => { pointer.inside = false; });
+
+  // 鼠标滚轮缩放；双指缩放/拖动和右下角按钮在手机上都能用
+  boardWrap.addEventListener('wheel', (e) => {
+    if (state.status !== 'playing') return;
+    e.preventDefault();
+    const factor = Math.max(0.8, Math.min(1.25, Math.exp(-e.deltaY * 0.0015)));
+    setCameraZoom(cam.zoom * factor);
+  }, { passive: false });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state.status === 'playing') pauseGame();
+  });
+
+  // 声音开关
+  function syncMute() {
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    muteBtn.title = muted ? '开启声音' : '关闭声音';
+  }
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    writeStore(MUTE_KEY, muted ? '1' : '0');
+    syncMute();
+    if (!muted) {
+      ensureAudio();
+      tone(660, { dur: 0.08, type: 'triangle', vol: 0.05 });
+    }
+  });
+
+  // 速度按钮
+  speedBtns.forEach((btn, i) => {
+    btn.addEventListener('click', () => setSpeedIndex(i));
+  });
+
+  // 蛇机难度按钮
+  aiBtns.forEach((btn, i) => {
+    btn.addEventListener('click', () => requestAiDifficulty(AI_LEVELS[i].id));
+  });
+
+  // 地图缩放 / 回中按钮
+  [zoomInBtn, zoomOutBtn, zoomCenterBtn].forEach((btn) => {
+    if (!btn) return;
+    btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  });
+  if (zoomInBtn) {
+    zoomInBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pointer.inside = false;
+      setCameraZoom(cam.zoom * 1.25);
+    });
+  }
+  if (zoomOutBtn) {
+    zoomOutBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pointer.inside = false;
+      setCameraZoom(cam.zoom / 1.25);
+    });
+  }
+  if (zoomCenterBtn) {
+    zoomCenterBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pointer.inside = false;
+      recenterCamera();
+    });
+  }
+
+  // 排行榜开关（手机上默认收起，顶部奖杯按钮控制）
+  if (lbBtn) {
+    lbBtn.addEventListener('click', () => {
+      if (!net.connected) return;
+      lbOpen = !lbOpen;
+      updateLeaderboard(true);
+    });
+  }
+
+  // 退出自动/强制横屏，回到竖屏
+  if (exitLandscapeBtn) {
+    exitLandscapeBtn.addEventListener('click', () => exitForcedLandscape());
+  }
+
+  // ---------- 连续移动的物理 ----------
+  function targetAngle() {
+    if (state.control === 'joystick') {
+      if (!joy.active || joy.angle === null) return null;
+      return joy.angle;
+    }
+    if (state.control === 'pointer') {
+      if (!pointer.inside) return null; // 光标离开棋盘：保持当前方向
+      const h = state.path[0];
+      const dx = pointer.x - h.x;
+      const dy = pointer.y - h.y;
+      // 光标离蛇头太近时不转向：避免鼠标停在圆心上“贴”出完美小圆圈
+      const near = Math.max(SNAKE_R * 3, TURN_RADIUS + 2);
+      if (dx * dx + dy * dy < near * near) return null;
+      return Math.atan2(dy, dx);
+    }
+    return state.targetAngle;
+  }
+
+  function wrapAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  function trimPath() {
+    const pts = state.path;
+    const target = state.targetLength;
+    let acc = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i].x - pts[i - 1].x;
+      const dy = pts[i].y - pts[i - 1].y;
+      const d = Math.hypot(dx, dy);
+      if (acc + d >= target) {
+        const t = d > 0 ? (target - acc) / d : 0;
+        const tx = pts[i - 1].x + dx * t;
+        const ty = pts[i - 1].y + dy * t;
+        pts.length = i;
+        pts.push({ x: tx, y: ty });
+        return;
+      }
+      acc += d;
+    }
+  }
+
+  // 把本地看到的蛇机身体压成一份可随 botHit 上报的快照。
+  // 普通长度会完整发送；超长蛇只按索引均匀抽 320 个点，端点保留。
+  function botBodySnapshot(r) {
+    const src = (r && r.path) || [];
+    if (!src.length) return [];
+    const out = [];
+    if (src.length <= BOT_HIT_SNAPSHOT_MAX) {
+      for (const p of src) out.push([roundNet(p.x), roundNet(p.y)]);
+      return out;
+    }
+    for (let i = 0; i < BOT_HIT_SNAPSHOT_MAX; i++) {
+      const idx = Math.round((i * (src.length - 1)) / (BOT_HIT_SNAPSHOT_MAX - 1));
+      const p = src[idx];
+      out.push([roundNet(p.x), roundNet(p.y)]);
+    }
+    return out;
+  }
+
+  // 生成蛇身食物的位置；算法与 server.js 的 dropBodyFood 保持一致，
+  // 这样本地预测食物和服务器随后下发的食物能按位置对齐。
+  function sampleBodyFoods(path, deathX, deathY) {
+    const lo = BOT_BODY_FOOD_MARGIN;
+    const hi = SIZE - BOT_BODY_FOOD_MARGIN;
+    const clampFood = (v) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
+    const pts = [[clampFood(Number(deathX)), clampFood(Number(deathY))]];
+    if (Array.isArray(path)) {
+      for (const pt of path) {
+        if (!Array.isArray(pt)) continue;
+        const x = Number(pt[0]);
+        const y = Number(pt[1]);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        pts.push([clampFood(x), clampFood(y)]);
+      }
+    }
+    const samples = [[pts[0][0], pts[0][1]]];
+    let acc = 0;
+    let next = BOT_BODY_FOOD_STEP;
+    for (let i = 1; i < pts.length && samples.length < BOT_BODY_FOOD_MAX; i++) {
+      const x0 = pts[i - 1][0];
+      const y0 = pts[i - 1][1];
+      const x1 = pts[i][0];
+      const y1 = pts[i][1];
+      const d = Math.hypot(x1 - x0, y1 - y0);
+      if (d < 0.001) continue;
+      while (acc + d >= next && samples.length < BOT_BODY_FOOD_MAX) {
+        const t = (next - acc) / d;
+        samples.push([roundNet(x0 + (x1 - x0) * t), roundNet(y0 + (y1 - y0) * t)]);
+        next += BOT_BODY_FOOD_STEP;
+      }
+      acc += d;
+    }
+    return samples;
+  }
+
+  function addGhostBodyFoods(path, deathX, deathY, now) {
+    const samples = sampleBodyFoods(path, deathX, deathY);
+    const until = now + BOT_HIT_GHOST_MS;
+    for (const s of samples) ghostFoods.push({ x: s[0], y: s[1], type: 3, until });
+  }
+
+  function pruneGhostFoods(now) {
+    if (!ghostFoods.length) return;
+    for (let i = ghostFoods.length - 1; i >= 0; i--) {
+      if (ghostFoods[i].until <= now) ghostFoods.splice(i, 1);
+    }
+  }
+
+  // 服务器的 foods 快照到了：位置已经由服务器确认的预测食物就撤掉，
+  // 只留下还没被确认的（比如网络丢包/这次被服务器以另一种死因处理）。
+  function reconcileGhostFoods(serverFoods, now) {
+    if (!ghostFoods.length) return;
+    for (let i = ghostFoods.length - 1; i >= 0; i--) {
+      const g = ghostFoods[i];
+      if (g.until <= now) {
+        ghostFoods.splice(i, 1);
+        continue;
+      }
+      for (const f of serverFoods) {
+        if (f.type !== 3) continue;
+        const dx = f.x - g.x;
+        const dy = f.y - g.y;
+        if (dx * dx + dy * dy <= 9) {
+          ghostFoods.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  // 蛇机的头撞到蛇身时由本地立即预测死亡并上报（本机玩家或其他远端蛇）。
+  // 手机/公网延迟下服务器手里的蛇身路径会滞后，只靠服务器判定会看到蛇机继续
+  // 穿过蛇身、过一会儿才死。只在双方都没有保护罩时上报。
+  function reportBotHeadHits() {
+    if (!net.connected || !net.ws || net.ws.readyState !== 1 || state.status !== 'playing') return;
+    const now = performance.now();
+    const hitSq = SNAKE_HIT * SNAKE_HIT;
+    const localBodyActive = state.shieldUntil <= now;
+    const checkRemoteBodies = now - lastRemoteBotHitCheck >= BOT_REMOTE_HIT_CHECK_MS;
+    if (checkRemoteBodies) lastRemoteBotHitCheck = now;
+    const kills = [];
+
+    for (const r of remotes.values()) {
+      if (!r.isBot || !r.alive || !r.path.length) continue;
+      if (r.shieldUntil > now) continue;
+      const last = botHitReports.get(r.id) || 0;
+      if (now - last < 220) continue;
+      const bh = r.path[0];
+      let hit = false;
+
+      // 蛇机头撞到本机玩家的身体
+      if (localBodyActive) {
+        for (let i = 0; i < state.path.length; i += 2) {
+          const dx = state.path[i].x - bh.x;
+          const dy = state.path[i].y - bh.y;
+          if (dx * dx + dy * dy < hitSq) {
+            hit = true;
+            break;
+          }
+        }
+      }
+
+      // 蛇机头撞到其他远端蛇（其他玩家或其他蛇机）的身体
+      if (!hit && checkRemoteBodies) {
+        for (const o of remotes.values()) {
+          if (o === r || !o.alive || !o.path || !o.path.length) continue;
+          if (o.shieldUntil > now) continue;
+          for (let i = 0; i < o.path.length; i += 2) {
+            const dx = o.path[i].x - bh.x;
+            const dy = o.path[i].y - bh.y;
+            if (dx * dx + dy * dy < hitSq) {
+              hit = true;
+              break;
+            }
+          }
+          if (hit) break;
+        }
+      }
+
+      if (hit) kills.push({ r, bh });
+    }
+
+    for (const item of kills) {
+      const r = item.r;
+      if (!remotes.has(r.id)) continue;
+      const bh = item.bh;
+      botHitReports.set(r.id, now);
+      const bodyPath = botBodySnapshot(r);
+      const hitX = roundNet(bh.x);
+      const hitY = roundNet(bh.y);
+      // 带上撞击瞬间的身体快照。服务器按这个快照掉蛇身食物，
+      // 手机端不用再等服务器把蛇机“再往前跑一段”后的位置。
+      sendNet({ t: 'botHit', id: r.id, x: hitX, y: hitY, path: bodyPath });
+      // 网络往返期间先本地显示蛇身食物，避免蛇机已经消失但食物过一会儿才出现。
+      // 服务器的 foods 快照到达后会按位置对账移除这些预测食物。
+      addGhostBodyFoods(bodyPath, hitX, hitY, now);
+      // 本地先按死亡处理，避免公网延迟时蛇机继续穿身。
+      remotes.delete(r.id);
+      botHitReports.delete(r.id);
+      markLeaderboardDirty();
+    }
+  }
+
+  function collideWithOtherSnakes() {
+    const now = performance.now();
+    if (state.shieldUntil > now) return false; // 自己有保护罩：穿过其他蛇也没事
+    const head = state.path[0];
+    const hitSq = SNAKE_HIT * SNAKE_HIT;
+    for (const r of remotes.values()) {
+      if (!r.alive || !r.path.length) continue;
+      if (r.shieldUntil > now) continue; // 对方有保护罩：双方都不会死
+      const rp = r.path;
+      for (let i = 0; i < rp.length; i++) {
+        const dx = rp[i].x - head.x;
+        const dy = rp[i].y - head.y;
+        if (dx * dx + dy * dy < hitSq) return true;
+      }
+    }
+    return false;
+  }
+
+  function physicsStep(dt) {
+    const pts = state.path;
+    const head = pts[0];
+    steeringClock += dt;
+
+    // 朝目标方向平滑转向
+    const target = targetAngle();
+    if (target !== null) {
+      let maxTurn = (state.speed / TURN_RADIUS) * dt;
+      if (state.control === 'joystick') maxTurn *= JOYSTICK_TURN_BOOST;
+      const diff = wrapAngle(target - state.heading);
+      // 键盘/鼠标保留缓慢起伏；摇杆不加，避免转动时忽快忽慢、不够丝滑
+      if (state.control !== 'joystick' && Math.abs(diff) > maxTurn) {
+        const wobble = Math.sin(steeringClock * 1.7 + 0.6) * 0.06 + Math.sin(steeringClock * 0.9 + 2.1) * 0.04;
+        maxTurn *= 1 + wobble;
+      }
+      state.heading += Math.max(-maxTurn, Math.min(maxTurn, diff));
+    }
+
+    // 前进
+    const stepLen = state.speed * dt;
+    const nx = head.x + Math.cos(state.heading) * stepLen;
+    const ny = head.y + Math.sin(state.heading) * stepLen;
+
+    // 撞墙
+    if (nx < SNAKE_R || nx > SIZE - SNAKE_R || ny < SNAKE_R || ny > SIZE - SNAKE_R) {
+      die('撞到墙了');
+      return;
+    }
+
+    // 记录新蛇头
+    pts.unshift({ x: nx, y: ny });
+
+    // 吃零食（联机时零食由服务器下发；吃到后告诉服务器，由它刷新）
+    if (state.foods.length) {
+      let ate = false;
+      for (let i = state.foods.length - 1; i >= 0; i--) {
+        const f = state.foods[i];
+        const def = foodDef(f.type);
+        const eatDist = SNAKE_R + def.r + 2;
+        const dx = nx - f.x;
+        const dy = ny - f.y;
+        if (dx * dx + dy * dy > eatDist * eatDist) continue;
+
+        state.foods.splice(i, 1);
+        ate = true;
+        if (net.connected) {
+          pendingEats.set(f.id, performance.now() + 700);
+          sendNet({ t: 'eat', id: f.id });
+        }
+        state.score += def.score;
+        state.eaten += 1;
+        state.targetLength += def.grow;
+        state.speed = computeSpeed();
+        if (state.score > state.best) {
+          state.best = state.score;
+          writeStore(BEST_KEY, String(state.best));
+        }
+        updateHud();
+        bumpScore();
+        if (f.type === 3) sfx.big(); else sfx.eat();
+        markLeaderboardDirty();
+      }
+      if (ate && !net.connected) ensureLocalAmbient();
+    }
+
+    // 按目标长度裁剪尾部（自撞仍然不算死亡，可以盘成圈）。
+    trimPath();
+
+    // 先按本机画面判断自己蛇头是否撞到别的蛇（蛇头对撞时本机也要死）；
+    // 再上报并立刻移除“蛇机头撞到本机玩家身体”的蛇机，避免等服务器回包的延迟里继续穿身。
+    const snakeHit = collideWithOtherSnakes();
+    reportBotHeadHits();
+    if (snakeHit) {
+      die('撞到别的蛇了', 'hit');
+    }
+  }
+
+  // ---------- 绘制 ----------
+  function samplePath(rawPts, spacing) {
+    const out = [];
+    if (!rawPts || !rawPts.length) return out;
+    const step = spacing || 6;
+    let lastX = rawPts[0].x;
+    let lastY = rawPts[0].y;
+    out.push({ x: lastX, y: lastY });
+    let acc = 0;
+    for (let i = 1; i < rawPts.length; i++) {
+      acc += Math.hypot(rawPts[i].x - lastX, rawPts[i].y - lastY);
+      lastX = rawPts[i].x;
+      lastY = rawPts[i].y;
+      if (acc >= step) {
+        out.push({ x: lastX, y: lastY });
+        acc = 0;
+      }
+    }
+    const tail = rawPts[rawPts.length - 1];
+    const lastOut = out[out.length - 1];
+    if (lastOut.x !== tail.x || lastOut.y !== tail.y) out.push({ x: tail.x, y: tail.y });
+    return out;
+  }
+
+  function drawSparkles(cx, cy, radius, now, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    for (let i = 0; i < 4; i++) {
+      const a = now / 700 + i * (Math.PI / 2);
+      const sx = cx + Math.cos(a) * radius;
+      const sy = cy + Math.sin(a) * radius;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.6 + Math.sin(now / 250 + i) * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawApple(f, now) {
+    if (!f) return;
+    const def = foodDef(f.type);
+    const gold = f.type === 2;
+    const cx = f.x;
+    const cy = f.y;
+    const pulse = 0.94 + Math.sin(now / 180) * 0.06;
+    const r = def.r * pulse;
+
+    ctx.save();
+    ctx.shadowColor = gold ? 'rgba(250, 204, 21, 0.95)' : 'rgba(248, 113, 113, 0.9)';
+    ctx.shadowBlur = gold ? 24 : 18;
+    const g = ctx.createRadialGradient(cx - r * 0.4, cy - r * 0.45, r * 0.15, cx, cy, r * 1.15);
+    if (gold) {
+      g.addColorStop(0, '#fef9c3');
+      g.addColorStop(0.35, '#fde047');
+      g.addColorStop(1, '#eab308');
+    } else {
+      g.addColorStop(0, '#fecaca');
+      g.addColorStop(0.35, '#f87171');
+      g.addColorStop(1, '#dc2626');
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy + r * 0.1, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 果柄
+    ctx.strokeStyle = gold ? '#b45309' : '#8a5a2b';
+    ctx.lineWidth = Math.max(1.2, r * 0.2);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.75);
+    ctx.quadraticCurveTo(cx + r * 0.05, cy - r * 1.15, cx + r * 0.3, cy - r * 1.2);
+    ctx.stroke();
+
+    // 叶子
+    ctx.fillStyle = gold ? '#4ade80' : '#34d399';
+    ctx.beginPath();
+    ctx.ellipse(cx + r * 0.45, cy - r * 0.95, r * 0.38, r * 0.19, -0.55, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 高光
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.36, cy - r * 0.25, r * 0.17, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (gold) drawSparkles(cx, cy, r * 1.5, now, '#fef08a');
+  }
+
+  function drawBerry(f, now) {
+    const def = foodDef(f.type);
+    const cx = f.x;
+    const cy = f.y;
+    const pulse = 0.94 + Math.sin(now / 180 + 1) * 0.06;
+    const r = def.r * pulse;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(192, 132, 252, 0.9)';
+    ctx.shadowBlur = 16;
+    const blobs = [
+      { x: cx - r * 0.55, y: cy + r * 0.25, r: r * 0.7 },
+      { x: cx + r * 0.55, y: cy + r * 0.2, r: r * 0.68 },
+      { x: cx, y: cy - r * 0.4, r: r * 0.78 },
+    ];
+    for (const b of blobs) {
+      const g = ctx.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.15, b.x, b.y, b.r * 1.1);
+      g.addColorStop(0, '#f3e8ff');
+      g.addColorStop(0.4, '#c084fc');
+      g.addColorStop(1, '#7e22ce');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 小叶子
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath();
+    ctx.ellipse(cx + r * 0.3, cy - r * 1.0, r * 0.35, r * 0.16, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawBodyFood(f, now) {
+    const def = foodDef(f.type);
+    const cx = f.x;
+    const cy = f.y;
+    const pulse = 1 + Math.sin(now / 220) * 0.06;
+    const r = def.r * pulse;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(251, 191, 36, 0.95)';
+    ctx.shadowBlur = 30;
+    // 外圈光环
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.25 + Math.sin(now / 300) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+    // 大糖球
+    const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.15, cx, cy, r * 1.15);
+    g.addColorStop(0, '#fffbeb');
+    g.addColorStop(0.35, '#fde047');
+    g.addColorStop(0.75, '#f59e0b');
+    g.addColorStop(1, '#b45309');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    // 内层紫色环
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+    // 高光
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.32, cy - r * 0.32, r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    drawSparkles(cx, cy, r * 1.55, now, '#fef9c3');
+  }
+
+  function drawShield(h, remaining, now) {
+    if (remaining <= 0) return;
+    const p = Math.min(1, remaining / SHIELD_MS);
+    const r = SNAKE_R + 7 + Math.sin(now / 160) * 1.4;
+    ctx.save();
+    ctx.globalAlpha = 0.5 + 0.35 * p;
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.95)';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = 'rgba(56, 189, 248, 0.9)';
+    ctx.shadowBlur = lowFx ? 0 : 14;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 0.10;
+    ctx.fillStyle = '#7dd3fc';
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    // 旋转的高光弧
+    const a = now / 500;
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.95)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, r - 3, a, a + 0.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, r - 3, a + Math.PI, a + Math.PI + 0.9);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHead(h, heading, baseHue, dead) {
+    const dirX = Math.cos(heading);
+    const dirY = Math.sin(heading);
+
+    ctx.save();
+    if (lowFx) {
+      const hg = ctx.createRadialGradient(h.x - SNAKE_R * 0.35, h.y - SNAKE_R * 0.35, SNAKE_R * 0.2, h.x, h.y, SNAKE_R * 1.15);
+      hg.addColorStop(0, 'hsl(' + baseHue + ', 90%, 82%)');
+      hg.addColorStop(0.5, 'hsl(' + baseHue + ', 78%, 68%)');
+      hg.addColorStop(1, 'hsl(' + baseHue + ', 72%, 52%)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, SNAKE_R + 1, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.shadowColor = 'hsla(' + baseHue + ', 85%, 70%, 0.9)';
+      ctx.shadowBlur = 16;
+      const g = ctx.createRadialGradient(h.x - SNAKE_R * 0.35, h.y - SNAKE_R * 0.35, SNAKE_R * 0.2, h.x, h.y, SNAKE_R * 1.15);
+      g.addColorStop(0, 'hsl(' + baseHue + ', 90%, 82%)');
+      g.addColorStop(0.5, 'hsl(' + baseHue + ', 78%, 68%)');
+      g.addColorStop(1, 'hsl(' + baseHue + ', 72%, 52%)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, SNAKE_R + 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 眼睛
+    const perpX = -dirY;
+    const perpY = dirX;
+    const eyeR = SNAKE_R * 0.32;
+    const fwd = SNAKE_R * 0.32;
+    const side = SNAKE_R * 0.52;
+
+    for (const s of [-1, 1]) {
+      const ex = h.x + dirX * fwd + perpX * side * s;
+      const ey = h.y + dirY * fwd + perpY * side * s;
+      if (dead) {
+        ctx.strokeStyle = '#0b1220';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        const r = eyeR;
+        ctx.beginPath();
+        ctx.moveTo(ex - r, ey - r);
+        ctx.lineTo(ex + r, ey + r);
+        ctx.moveTo(ex + r, ey - r);
+        ctx.lineTo(ex - r, ey + r);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(ex, ey, eyeR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0b1220';
+        ctx.beginPath();
+        ctx.arc(ex + dirX * eyeR * 0.45, ey + dirY * eyeR * 0.45, eyeR * 0.58, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawSnakePath(rawPts, heading, baseHue, dead) {
+    const pts = samplePath(rawPts, lowFx ? 10 : 6);
+    const n = pts.length;
+    if (n < 2) return;
+
+    // 低特效（手机/低帧率）：保留接近电脑端的长条渐变 + 柔光，但不用实时阴影，也不加黑描边
+    if (lowFx) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const stroke = (style, width) => {
+        ctx.strokeStyle = style;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < n; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      };
+      const tailHue = ((baseHue - 18) % 360 + 360) % 360;
+      const grad = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[n - 1].x, pts[n - 1].y);
+      grad.addColorStop(0, 'hsl(' + baseHue + ', 82%, 64%)');
+      grad.addColorStop(0.55, 'hsl(' + baseHue + ', 72%, 55%)');
+      grad.addColorStop(1, 'hsl(' + tailHue + ', 60%, 42%)');
+      stroke('hsla(' + baseHue + ', 85%, 60%, 0.15)', SNAKE_R * 2 + 8);
+      stroke(grad, SNAKE_R * 2);
+      stroke('rgba(255, 255, 255, 0.18)', SNAKE_R * 0.7);
+      ctx.restore();
+      drawHead(pts[0], heading, baseHue, dead);
+      return;
+    }
+
+    // 发光底层
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'hsla(' + baseHue + ', 70%, 55%, 0.45)';
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = 'hsla(' + baseHue + ', 70%, 38%, 0.85)';
+    ctx.lineWidth = SNAKE_R * 2;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < n; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.restore();
+
+    // 从头到尾的渐变蛇身
+    const seg = new Array(n - 1);
+    let total = 0;
+    for (let i = 1; i < n; i++) {
+      seg[i - 1] = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      total += seg[i - 1];
+    }
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    let acc = 0;
+    for (let i = 1; i < n; i++) {
+      const k = total > 0 ? (acc + seg[i - 1] / 2) / total : 0; // 0 头 → 1 尾
+      const hue = ((baseHue - k * 18) % 360 + 360) % 360;
+      const sat = 72 - k * 20;
+      const light = 60 - k * 24;
+      ctx.strokeStyle = 'hsl(' + hue + ', ' + sat + '%, ' + light + '%)';
+      ctx.lineWidth = SNAKE_R * 2;
+      ctx.beginPath();
+      ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+      ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+      acc += seg[i - 1];
+    }
+    ctx.restore();
+
+    // 身体高光
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+    ctx.lineWidth = SNAKE_R * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < n; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.restore();
+
+    drawHead(pts[0], heading, baseHue, dead);
+  }
+
+  function drawName(r) {
+    if (!r.alive || !r.path.length) return;
+    const h = r.path[0];
+    const ty = Math.max(16, h.y - SNAKE_R - 7);
+    ctx.save();
+    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(4, 8, 16, 0.85)';
+    ctx.strokeText(r.name, h.x, ty);
+    ctx.fillStyle = 'hsl(' + r.hue + ', 85%, 82%)';
+    ctx.fillText(r.name, h.x, ty);
+    ctx.restore();
+  }
+
+  // 低特效食物：无阴影、无径向渐变，只保留颜色和大小区分
+  function drawFoodSimple(f) {
+    const def = foodDef(f.type);
+    const colors = ['#ef4444', '#a855f7', '#facc15', '#fb923c'];
+    ctx.fillStyle = colors[f.type] || colors[0];
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, def.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.arc(f.x - def.r * 0.3, f.y - def.r * 0.3, Math.max(1, def.r * 0.24), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function draw(now) {
+    if (!bgCanvas) return;
+
+    // 整块画布先铺白：横屏全屏地图的镜头探出棋盘时，场外就是白色。
+    ctx.save();
+    ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+    ctx.fillStyle = OUTSIDE_COLOR;
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.restore();
+
+    // 世界相机：放大后只显示蛇附近，镜头外内容不绘制
+    ctx.save();
+    ctx.translate(SIZE / 2, SIZE / 2);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-cam.x, -cam.y);
+    ctx.drawImage(bgCanvas, 0, 0, SIZE, SIZE);
+
+    if (lowFx) {
+      for (const f of state.foods) drawFoodSimple(f);
+    } else {
+      for (const f of state.foods) {
+        if (f.type === 1) drawBerry(f, now);
+        else if (f.type === 3) drawBodyFood(f, now);
+        else drawApple(f, now);
+      }
+    }
+    // 蛇机被本地判死、服务器回包还在路上的短暂时间里，先把蛇身食物画出来。
+    if (ghostFoods.length) {
+      pruneGhostFoods(now);
+      for (const f of ghostFoods) {
+        if (lowFx) drawFoodSimple(f);
+        else drawBodyFood(f, now);
+      }
+    }
+
+    // 先画其他玩家，再画自己（自己的蛇在最上层）
+    remotes.forEach((r) => {
+      if (r.alive && r.path.length > 1) drawSnakePath(r.path, r.drawHeading !== undefined ? r.drawHeading : r.heading, r.hue, false);
+    });
+    drawSnakePath(state.path, state.heading, selfHue, state.status === 'over');
+    remotes.forEach((r) => {
+      if (r.alive && r.path.length > 1) drawName(r);
+    });
+
+    // 出生保护罩（自己和别人都能看到）；留一点余量，避免到期那一帧闪现
+    remotes.forEach((r) => {
+      if (r.alive && r.path.length && r.shieldUntil > now + 1) drawShield(r.path[0], r.shieldUntil - now, now);
+    });
+    if (state.path.length && state.shieldUntil > now + 1) drawShield(state.path[0], state.shieldUntil - now, now);
+    ctx.restore();
+  }
+
+  // ---------- 主循环 ----------
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const rawDt = state.lastTime ? now - state.lastTime : 0;
+    const dt = state.lastTime ? Math.min(100, rawDt) : 0;
+    state.lastTime = now;
+    monitorPerformance(rawDt);
+    drainInbox();
+
+    updateJoystickSpring(dt);
+    updateRemotes(dt);
+    updateCamera(dt);
+    syncPointerWorld();
+
+    if (state.status === 'playing') {
+      state.acc += dt;
+      while (state.status === 'playing' && state.acc >= PHYS_STEP_MS) {
+        state.acc -= PHYS_STEP_MS;
+        physicsStep(PHYS_STEP_MS / 1000);
+      }
+    }
+
+    netTick(now);
+    updateLeaderboard(false);
+    draw(now);
+  }
+
+  // ---------- 初始化 ----------
+  updateLandscapeMode();
+  updateSpeedUi();
+  updateAiUi();
+  updateZoomUi();
+  reset();
+  ensureLocalAmbient();
+  showOverlay('ready');
+  syncMute();
+  initMultiplayer();
+
+  window.addEventListener('resize', updateLandscapeMode);
+  if (typeof window.ResizeObserver === 'function') {
+    window.ResizeObserver && new window.ResizeObserver(function () { setupCanvas(); }).observe(canvas);
+  }
+
+  // 旋转、退出全屏后刷新横屏布局
+  window.addEventListener('orientationchange', function () {
+    setTimeout(updateLandscapeMode, 250);
+  });
+  document.addEventListener('fullscreenchange', updateLandscapeMode);
+  document.addEventListener('webkitfullscreenchange', updateLandscapeMode);
+
+  requestAnimationFrame(frame);
+
+  // 暴露少量调试信息（不影响游戏）
+  window.__snake = {
+    get state() { return state; },
+    get pointer() { return pointer; },
+    get net() { return net; },
+    get remotes() { return remotes; },
+    get speedIndex() { return speedIndex; },
+    get aiDifficulty() { return aiDifficulty; },
+    get lowFx() { return lowFx; },
+    get camera() { return cam; },
+    get fullMapMode() { return fullMapMode; },
+    get fullMapF() { return fullMapF; },
+    get forceRotateActive() { return forceRotateActive; },
+    get joystick() { return joy; },
+    get ghostFoods() { return ghostFoods; },
+    speeds: SPEEDS,
+    setSpeed: setSpeedIndex,
+    setAiDifficulty: requestAiDifficulty,
+    start: startNewGame,
+  };
+})();
+</script>
+</body>
+</html>
